@@ -102,6 +102,13 @@ export class ResultsRenderer {
     this.errorBanner = document.getElementById('errorBanner');
     this.errorMessageText = document.getElementById('errorMessageText');
 
+    // Editorial Minimal Stage Elements
+    this.sayTextEl = document.getElementById('sayText');
+    this.hearEmotionEl = document.getElementById('hearEmotion');
+    this.hearOriginalEl = document.getElementById('hearOriginal');
+    this.btnManualPlayAudio = document.getElementById('btnManualPlayAudio');
+    this._sayTimer = null;
+
     // Cached audio data
     this.lastGeneratedBlobUrl = null;
     this.lastOriginalBlobUrl = null;
@@ -150,6 +157,11 @@ export class ResultsRenderer {
       audioBlob = this._base64ToBlob(data.audio_base64, 'audio/wav');
     }
 
+    if (this.btnManualPlayAudio) {
+      this.btnManualPlayAudio.style.display = 'none';
+      this.btnManualPlayAudio.onclick = () => this.playGeneratedAudio();
+    }
+
     if (audioBlob) {
       if (this.lastGeneratedBlobUrl) URL.revokeObjectURL(this.lastGeneratedBlobUrl);
       this.lastGeneratedBlobUrl = URL.createObjectURL(audioBlob);
@@ -158,16 +170,25 @@ export class ResultsRenderer {
 
       this.btnDownloadAudio.disabled = false;
       this.btnDownloadAudio.onclick = () => {
-        const a = document.createElement('a');
-        a.href = this.lastGeneratedBlobUrl;
-        a.download = `voiceaffect_translated_${data.target_language || 'speech'}.wav`;
-        a.click();
+        try {
+          const a = document.createElement('a');
+          a.href = this.lastGeneratedBlobUrl;
+          a.download = `voiceaffect_translated_${data.target_language || 'speech'}.wav`;
+          a.click();
+        } catch (dlErr) {
+          this.showError(`Download WAV failed: ${dlErr.message}`);
+        }
       };
+
+      if (data.tts_fallback_used && this.hearEmotionEl && data.tts_actual_provider) {
+        this.hearEmotionEl.textContent = `Fallback voice (${data.tts_actual_provider}) active`;
+      }
 
       if (autoPlay) {
         this.generatedAudioPlayer.currentTime = 0;
         this.generatedAudioPlayer.play().catch((err) => {
           console.warn('Browser policy prevented autoplay:', err);
+          this.showManualPlayPrompt();
         });
       }
     } else if (data.audio_url) {
@@ -175,17 +196,28 @@ export class ResultsRenderer {
       this.generatedAudioPlayer.style.display = 'block';
       this.btnDownloadAudio.disabled = false;
       this.btnDownloadAudio.onclick = () => {
-        const a = document.createElement('a');
-        a.href = data.audio_url;
-        a.download = `voiceaffect_translated_${data.target_language || 'speech'}.wav`;
-        a.click();
+        try {
+          const a = document.createElement('a');
+          a.href = data.audio_url;
+          a.download = `voiceaffect_translated_${data.target_language || 'speech'}.wav`;
+          a.click();
+        } catch (dlErr) {
+          this.showError(`Download WAV failed: ${dlErr.message}`);
+        }
       };
       if (autoPlay) {
-        this.generatedAudioPlayer.play().catch(() => {});
+        this.generatedAudioPlayer.play().catch((err) => {
+          console.warn('Browser policy prevented autoplay:', err);
+          this.showManualPlayPrompt();
+        });
       }
     } else {
       this.generatedAudioPlayer.style.display = 'none';
       this.btnDownloadAudio.disabled = true;
+      if (data.translated_text && data.speech_detected !== false && data.synthesize_speech !== false) {
+        const ttsWarn = data.tts_error || (Array.isArray(data.warnings) ? data.warnings.find((w) => /tts|sarvam/i.test(w)) : null);
+        this.showError(ttsWarn || 'Translation completed, but speech generation failed.');
+      }
     }
 
     // 4. Emotion Telemetry & Confidence (Phase 12: IEMOCAP & RAVDESS Dynamic Integration)
@@ -235,6 +267,15 @@ export class ResultsRenderer {
         this.emotionConfidenceBadge.textContent = 'Conf: --%';
       }
     }
+
+    // Editorial Minimal Stage Update (Letter-by-letter dissolve + emotion room tint)
+    this.renderEditorialStage(
+      data.translated_text,
+      data.source_transcript,
+      rawEmotion,
+      data.target_language,
+      isSerUnavailable || isInsufficientAudio
+    );
 
     // Populate Native 4-class (IEMOCAP) or 8-class (Hindi / RAVDESS) Distribution
     const distScores = data.emotion_probabilities || data.native_emotion_scores || null;
@@ -543,6 +584,98 @@ export class ResultsRenderer {
       this.playbackQueueDot.style.background = '#94a3b8'; // Gray
       this.playbackQueueText.textContent = 'Queue: Idle';
       this.playbackQueuePill.style.color = 'var(--color-text-secondary)';
+    }
+  }
+
+  resetSessionDisplay(statusHeading = 'Tap the orb and speak', statusSub = 'Your words appear here, translated in your own tone.') {
+    this.hideError();
+    this.hidePartialTranscript();
+    if (this.sourceTextEl) {
+      this.sourceTextEl.innerHTML = '<span class="panel-transcript-placeholder">Spoken words will appear here...</span>';
+    }
+    if (this.translatedTextEl) {
+      this.translatedTextEl.innerHTML = '<span class="panel-transcript-placeholder">Translated speech will appear here...</span>';
+    }
+    if (this.generatedAudioPlayer) {
+      try { this.generatedAudioPlayer.pause(); } catch (_) {}
+      this.generatedAudioPlayer.removeAttribute('src');
+      this.generatedAudioPlayer.style.display = 'none';
+    }
+    if (this.originalAudioPlayer) {
+      try { this.originalAudioPlayer.pause(); } catch (_) {}
+      this.originalAudioPlayer.removeAttribute('src');
+      this.originalAudioPlayer.style.display = 'none';
+    }
+    if (this.btnDownloadAudio) this.btnDownloadAudio.disabled = true;
+    if (this.btnManualPlayAudio) this.btnManualPlayAudio.style.display = 'none';
+    if (this.hearEmotionEl) this.hearEmotionEl.textContent = statusHeading;
+    if (this.hearOriginalEl) this.hearOriginalEl.textContent = statusSub;
+    if (this.sayTextEl) {
+      clearTimeout(this._sayTimer);
+      this.sayTextEl.className = 'say';
+      this.sayTextEl.textContent = '';
+    }
+  }
+
+  showManualPlayPrompt() {
+    if (this.btnManualPlayAudio && this.generatedAudioPlayer?.src) {
+      this.btnManualPlayAudio.style.display = 'inline-flex';
+    }
+  }
+
+  playGeneratedAudio() {
+    if (!this.generatedAudioPlayer || !this.generatedAudioPlayer.src) return;
+    this.generatedAudioPlayer.currentTime = 0;
+    this.generatedAudioPlayer.play()
+      .then(() => {
+        if (this.btnManualPlayAudio) this.btnManualPlayAudio.style.display = 'none';
+      })
+      .catch((err) => {
+        this.showError(`Unable to play translated audio: ${err.message}`);
+      });
+  }
+
+  renderEditorialStage(translatedText, sourceText, rawEmotion = 'neutral', targetLang = 'en', mutedEmotion = false) {
+    const EMO_COLORS = {
+      neutral: ['#5b7cff', 'Neutral'],
+      calm: ['#5b7cff', 'Calm'],
+      happy: ['#ff9f1c', 'Joyful'],
+      joy: ['#ff9f1c', 'Joyful'],
+      angry: ['#ff4d4d', 'Angry'],
+      sad: ['#8a5bff', 'Sad'],
+      fearful: ['#a855f7', 'Fearful'],
+      disgust: ['#84cc16', 'Disgust'],
+      surprised: ['#38bdf8', 'Surprised'],
+      sarcastic: ['#f59e0b', 'Sarcastic']
+    };
+    const [hex, label] = EMO_COLORS[(rawEmotion || 'neutral').toLowerCase()] || EMO_COLORS.neutral;
+    const rootStyle = document.documentElement.style;
+    rootStyle.setProperty('--emo', hex);
+    rootStyle.setProperty('--emo-soft', `${hex}33`);
+
+    if (this.hearEmotionEl) {
+      this.hearEmotionEl.textContent = mutedEmotion ? 'Tone neutral' : `${label} tone detected`;
+    }
+    if (this.hearOriginalEl && sourceText !== undefined) {
+      this.hearOriginalEl.textContent = sourceText || '';
+    }
+    if (this.sayTextEl && translatedText !== undefined) {
+      const text = (translatedText || '').trim() || '(No translation output)';
+      const isHindi = targetLang === 'hi';
+      clearTimeout(this._sayTimer);
+      const hadText = this.sayTextEl.textContent.trim().length > 0;
+      if (hadText) this.sayTextEl.classList.add('out');
+      this._sayTimer = setTimeout(() => {
+        this.sayTextEl.className = isHindi ? 'say hi' : 'say';
+        this.sayTextEl.textContent = '';
+        [...text].forEach((ch, idx) => {
+          const span = document.createElement('span');
+          span.className = 'ch';
+          span.style.setProperty('--i', String(idx));
+          span.textContent = ch;
+          this.sayTextEl.appendChild(span);
+        });
+      }, hadText ? 380 : 0);
     }
   }
 

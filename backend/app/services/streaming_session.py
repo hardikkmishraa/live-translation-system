@@ -22,8 +22,11 @@ Core Components:
      and prevents duplicate word emission.
 """
 
+from collections import deque
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Tuple, Any
+import re
+import time
+from typing import Deque, Dict, List, Optional, Tuple, Any
 import numpy as np
 
 from backend.app.utils.logger import logger
@@ -131,8 +134,8 @@ class EmotionAggregator:
 
 class StreamingVADChunker:
     """
-    Manages streaming PCM audio frames, energy Voice Activity Detection (VAD),
-    speech boundary triggering, and audio buffer roll management.
+    Manages streaming PCM audio frames, adaptive energy Voice Activity Detection (VAD),
+    speech boundary triggering, and O(1)-append pre-roll/speech deque buffering.
     """
 
     def __init__(
@@ -141,22 +144,106 @@ class StreamingVADChunker:
         silence_threshold_rms: float = 0.007,
         min_speech_samples: int = 4800,        # 300 ms minimum speech
         min_chunk_samples_for_ser: int = 12800, # 800 ms minimum for full SER model
-        silence_chunks_trigger: int = 3,       # ~600-750 ms silence to trigger completion
-        max_buffer_samples: int = 240000,      # 15s max buffer limit
-        pre_roll_samples: int = 2400           # 150 ms pre-roll to preserve initial phonemes
+        silence_chunks_trigger: int = 3,       # Legacy chunk-count trigger
+        silence_duration_ms: Optional[float] = None,  # Sample-accurate silence trigger (e.g. 850 ms)
+        max_buffer_samples: int = 240000,      # 15s default (overrideable to 30s)
+        pre_roll_samples: int = 2400,          # 150 ms pre-roll (overrideable to 250 ms)
+        adaptive_vad: bool = True,
+        noise_margin: float = 3.0,
+        hold_ratio: float = 0.5,
+        onset_ms: float = 30.0,
     ):
         self.sample_rate = sample_rate
         self.silence_threshold_rms = silence_threshold_rms
         self.min_speech_samples = min_speech_samples
         self.min_chunk_samples_for_ser = min_chunk_samples_for_ser
         self.silence_chunks_trigger = silence_chunks_trigger
+        self.silence_duration_samples = (
+            max(1, int(round(sample_rate * (silence_duration_ms / 1000.0))))
+            if silence_duration_ms is not None
+            else None
+        )
         self.max_buffer_samples = max_buffer_samples
         self.pre_roll_samples = pre_roll_samples
+        self.adaptive_vad = adaptive_vad
+        self.noise_margin = noise_margin
+        self.hold_ratio = hold_ratio
+        self.onset_samples = max(1, int(round(sample_rate * (onset_ms / 1000.0))))
 
-        self.audio_buffer = np.zeros(0, dtype=np.float32)
+        # O(1) bounded chunk deques eliminate per-chunk np.concatenate O(N^2) copies
+        self._speech_chunks: Deque[np.ndarray] = deque()
+        self._speech_samples: int = 0
+        self._pre_roll_chunks: Deque[np.ndarray] = deque()
+        self._pre_roll_count: int = 0
+
+        # Rolling noise-floor estimator (Cicada HandsFreeDetector-inspired)
+        self._rms_history: Deque[float] = deque(maxlen=60)
+        self._noise_floor_rms: float = silence_threshold_rms / max(1.0, noise_margin)
+
         self.in_speech: bool = False
         self.speech_chunks_count: int = 0
         self.silence_chunks_count: int = 0
+        self._silence_samples: int = 0
+
+    @property
+    def audio_buffer(self) -> np.ndarray:
+        """Backward-compatible materialized view of the currently buffered audio."""
+        if self._speech_chunks:
+            return np.concatenate(list(self._speech_chunks))
+        if self._pre_roll_chunks:
+            return np.concatenate(list(self._pre_roll_chunks))
+        return np.zeros(0, dtype=np.float32)
+
+    @property
+    def buffer_samples(self) -> int:
+        return self._speech_samples if self.in_speech else self._pre_roll_count
+
+    def _effective_threshold(self) -> float:
+        if not self.adaptive_vad or len(self._rms_history) < 5:
+            return self.silence_threshold_rms
+        # 20th percentile of recent frame RMS approximates ambient noise floor
+        sorted_rms = sorted(self._rms_history)
+        floor = sorted_rms[max(0, len(sorted_rms) // 5)]
+        self._noise_floor_rms = floor
+        # Cap adaptive floor so loud bursts don't deafen speech detection
+        adaptive_line = min(self.silence_threshold_rms * 3.0, floor * self.noise_margin)
+        return max(self.silence_threshold_rms, adaptive_line)
+
+    def _has_speech_onset(self, float_samples: np.ndarray, threshold: float) -> bool:
+        """Checks 10ms sub-frames for sustained onset to reject brief mic clicks."""
+        step = max(1, int(self.sample_rate / 100))  # 10 ms
+        required_steps = max(1, self.onset_samples // step)
+        consecutive = 0
+        n = len(float_samples)
+        if n <= step:
+            return float(np.sqrt(np.mean(float_samples ** 2))) >= threshold
+        for start in range(0, n, step):
+            end = min(n, start + step)
+            sub_rms = float(np.sqrt(np.mean(float_samples[start:end] ** 2)))
+            if sub_rms >= threshold:
+                consecutive += 1
+                if consecutive >= required_steps:
+                    return True
+            else:
+                consecutive = 0
+        return False
+
+    def _append_pre_roll(self, chunk: np.ndarray) -> None:
+        if self.pre_roll_samples <= 0:
+            return
+        self._pre_roll_chunks.append(chunk)
+        self._pre_roll_count += len(chunk)
+        while self._pre_roll_count > self.pre_roll_samples and len(self._pre_roll_chunks) > 1:
+            oldest = self._pre_roll_chunks[0]
+            if self._pre_roll_count - len(oldest) >= self.pre_roll_samples:
+                self._pre_roll_chunks.popleft()
+                self._pre_roll_count -= len(oldest)
+            else:
+                # Trim front of oldest chunk only when strictly needed
+                excess = self._pre_roll_count - self.pre_roll_samples
+                self._pre_roll_chunks[0] = oldest[excess:]
+                self._pre_roll_count -= excess
+                break
 
     def feed_chunk(self, float_samples: np.ndarray) -> Tuple[bool, Optional[np.ndarray], Dict[str, Any]]:
         """
@@ -164,73 +251,120 @@ class StreamingVADChunker:
         Returns:
             (is_utterance_boundary, completed_segment_audio_or_None, metadata)
         """
+        t0 = time.perf_counter()
         if len(float_samples) == 0:
-            return False, None, {"in_speech": self.in_speech, "frame_rms": 0.0}
+            return False, None, {"in_speech": self.in_speech, "frame_rms": 0.0, "vad_ms": 0.0}
 
-        frame_rms = float(np.sqrt(np.mean(float_samples ** 2)))
+        chunk = np.asarray(float_samples, dtype=np.float32)
+        frame_rms = float(np.sqrt(np.mean(chunk ** 2)))
+        threshold = self._effective_threshold()
+        self._rms_history.append(frame_rms)
 
-        # VAD State Updates
-        if frame_rms >= self.silence_threshold_rms:
+        if self.in_speech:
+            # Hysteresis hold avoids chopping quiet word endings
+            is_voiced = frame_rms >= (threshold * self.hold_ratio)
+        else:
+            is_voiced = frame_rms >= threshold and self._has_speech_onset(chunk, threshold)
+
+        if is_voiced:
             if not self.in_speech:
                 self.in_speech = True
+                # Move pre-roll chunks into active speech buffer without extra copies
+                while self._pre_roll_chunks:
+                    pre = self._pre_roll_chunks.popleft()
+                    self._speech_chunks.append(pre)
+                    self._speech_samples += len(pre)
+                self._pre_roll_count = 0
             self.silence_chunks_count = 0
+            self._silence_samples = 0
             self.speech_chunks_count += 1
         else:
             if self.in_speech:
                 self.silence_chunks_count += 1
+                self._silence_samples += len(chunk)
 
-        self.audio_buffer = np.concatenate([self.audio_buffer, float_samples])
+        if self.in_speech:
+            self._speech_chunks.append(chunk)
+            self._speech_samples += len(chunk)
+        else:
+            self._append_pre_roll(chunk)
 
-        meta = {
+        meta: Dict[str, Any] = {
             "in_speech": self.in_speech,
             "frame_rms": round(frame_rms, 5),
-            "buffer_samples": len(self.audio_buffer)
+            "noise_floor_rms": round(self._noise_floor_rms, 5),
+            "effective_threshold_rms": round(threshold, 5),
+            "buffer_samples": self.buffer_samples,
         }
 
         # Safety: clamp max buffer size to avoid memory overflow
-        if len(self.audio_buffer) >= self.max_buffer_samples:
+        max_hit = False
+        if self.in_speech and self._speech_samples >= self.max_buffer_samples:
             logger.warning(f"[VADChunker] Max buffer limit ({self.max_buffer_samples}) exceeded. Forcing boundary.")
             self.silence_chunks_count = self.silence_chunks_trigger
+            max_hit = True
+            meta["boundary_reason"] = "max_buffer_limit"
+
+        silence_met = (
+            (self._silence_samples >= self.silence_duration_samples)
+            if self.silence_duration_samples is not None
+            else (self.silence_chunks_count >= self.silence_chunks_trigger)
+        )
 
         # Check for completed utterance boundary
         if (
             self.in_speech
-            and self.silence_chunks_count >= self.silence_chunks_trigger
-            and len(self.audio_buffer) >= self.min_speech_samples
-            and self.speech_chunks_count >= 2
+            and (silence_met or max_hit)
+            and self._speech_samples >= self.min_speech_samples
+            and (self.speech_chunks_count >= 2 or max_hit)
         ):
-            utterance_audio = self.audio_buffer.copy()
-            # Reset chunker state
-            self.audio_buffer = np.zeros(0, dtype=np.float32)
+            utterance_audio = np.concatenate(list(self._speech_chunks))
+            self._speech_chunks.clear()
+            self._speech_samples = 0
             self.in_speech = False
             self.speech_chunks_count = 0
             self.silence_chunks_count = 0
-            meta["boundary_reason"] = "silence_trigger"
+            self._silence_samples = 0
+            meta.setdefault("boundary_reason", "silence_trigger")
+            meta["vad_ms"] = round((time.perf_counter() - t0) * 1000.0, 3)
             return True, utterance_audio, meta
 
-        # Clean prolonged idle silence to prevent baseline drift while keeping pre-roll buffer
-        if not self.in_speech and len(self.audio_buffer) > self.pre_roll_samples:
-            self.audio_buffer = self.audio_buffer[-self.pre_roll_samples :]
-
+        meta["vad_ms"] = round((time.perf_counter() - t0) * 1000.0, 3)
         return False, None, meta
 
     def force_flush(self) -> Optional[np.ndarray]:
-        """Forces commitment of whatever speech has accumulated in the buffer."""
-        if len(self.audio_buffer) >= 1600:  # At least 100ms
-            utterance_audio = self.audio_buffer.copy()
-            self.audio_buffer = np.zeros(0, dtype=np.float32)
-            self.in_speech = False
-            self.speech_chunks_count = 0
-            self.silence_chunks_count = 0
+        """Forces commitment of accumulated speech; rejects pure-silence pre-roll."""
+        if self._speech_chunks and self._speech_samples >= 1600:
+            utterance_audio = np.concatenate(list(self._speech_chunks))
+            self.reset()
             return utterance_audio
+
+        if self._pre_roll_chunks and self._pre_roll_count >= 1600:
+            candidate = np.concatenate(list(self._pre_roll_chunks))
+            rms = float(np.sqrt(np.mean(candidate ** 2))) if len(candidate) else 0.0
+            peak = float(np.max(np.abs(candidate))) if len(candidate) else 0.0
+            min_rms = max(1e-4, self.silence_threshold_rms * 0.5)
+            self.reset()
+            if rms >= min_rms and peak >= 0.002:
+                return candidate
+            logger.debug(
+                f"[VADChunker] force_flush discarded silent pre-roll "
+                f"(samples={len(candidate)}, rms={rms:.5f}, peak={peak:.5f})."
+            )
+            return None
+
         return None
 
     def reset(self):
         """Resets the chunker buffer and state."""
-        self.audio_buffer = np.zeros(0, dtype=np.float32)
+        self._speech_chunks.clear()
+        self._speech_samples = 0
+        self._pre_roll_chunks.clear()
+        self._pre_roll_count = 0
         self.in_speech = False
         self.speech_chunks_count = 0
         self.silence_chunks_count = 0
+        self._silence_samples = 0
 
 
 class TranscriptStabilizer:
@@ -265,8 +399,10 @@ class TranscriptStabilizer:
         clean = (final_text or "").strip()
         if not clean:
             return None
-        # Suppress identical consecutive finals
-        if self.last_emitted_final and clean.lower() == self.last_emitted_final.lower():
+        norm_clean = re.sub(r"[^\w\s]", "", clean.lower()).strip()
+        norm_last = re.sub(r"[^\w\s]", "", (self.last_emitted_final or "").lower()).strip()
+        # Suppress identical consecutive finals (ignoring punctuation jitter)
+        if norm_last and norm_clean == norm_last:
             return None
 
         self.last_emitted_final = clean

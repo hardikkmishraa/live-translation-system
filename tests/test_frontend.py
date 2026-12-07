@@ -26,7 +26,7 @@ def test_static_css_assets_served():
         assert len(res.text) > 50
 
 def test_static_js_modules_served():
-    for js_file in ["main.js", "api.js", "websocket.js", "audio.js", "results.js", "research.js"]:
+    for js_file in ["main.js", "api.js", "websocket.js", "audio.js", "results.js", "research.js", "dot_grid.js"]:
         res = client.get(f"/static/js/{js_file}")
         assert res.status_code == 200
         assert len(res.text) > 50
@@ -57,8 +57,10 @@ def test_html_accessibility_and_controls():
       "uploadDropzone",
       "audioFileInput",
       "btnProcessUploadedAudio",
-      "btnDownloadAudio",
-      "btnLoadDemoSample"
+      "btnDownloadAudio"
     ]
     for btn_id in expected_ids:
         assert f'id="{btn_id}"' in content, f"Missing control id: {btn_id}"
+    assert 'id="dotGridCanvas"' in content
+    assert 'id="btnLoadDemoSample"' not in content
+    assert "/ वाक्" not in content

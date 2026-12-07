@@ -23,9 +23,18 @@ export class LiveWebSocketClient {
     this.reconnectAttempts = 0;
     this.maxReconnectAttempts = 3;
     this.pingInterval = null;
+    this.shouldAutoReconnect = false;
+    this._reconnectTimer = null;
+    this._lastConnectArgs = null;
   }
 
-  connect(sessionId = null, sourceLang = 'auto', targetLang = 'auto', userConsent = false) {
+  connect(sessionId = null, sourceLang = 'auto', targetLang = 'auto', userConsent = false, voiceConfig = null, endpointingSilenceMs = 800) {
+    this._lastConnectArgs = { sessionId, sourceLang, targetLang, userConsent, voiceConfig, endpointingSilenceMs };
+    this.shouldAutoReconnect = true;
+    if (this._reconnectTimer) {
+      clearTimeout(this._reconnectTimer);
+      this._reconnectTimer = null;
+    }
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
       return Promise.resolve();
     }
@@ -82,13 +91,18 @@ export class LiveWebSocketClient {
           this.reconnectAttempts = 0;
           this._notifyStatus('connected');
 
-          this.sendControl({
+          const startPayload = {
             action: 'session_start',
             session_id: this.sessionId,
             source_lang: sourceLang,
             target_lang: targetLang,
-            user_consent: Boolean(userConsent)
-          });
+            user_consent: Boolean(userConsent),
+            endpointing_silence_ms: Number(endpointingSilenceMs || 800)
+          };
+          if (voiceConfig) {
+            startPayload.voice_config = voiceConfig;
+          }
+          this.sendControl(startPayload);
 
           this._startHeartbeat();
           finish();
@@ -132,6 +146,15 @@ export class LiveWebSocketClient {
             finish(new Error(`WebSocket closed before connecting (code ${event.code}).`));
           }
           console.log(`[WebSocket] Closed (Code: ${event.code}, Clean: ${event.wasClean})`);
+          if (this.shouldAutoReconnect && !event.wasClean && this.reconnectAttempts < 4 && this._lastConnectArgs) {
+            const delayMs = Math.min(8000, 800 * Math.pow(2, this.reconnectAttempts));
+            this.reconnectAttempts += 1;
+            this._notifyStatus('reconnecting');
+            this._reconnectTimer = setTimeout(() => {
+              const a = this._lastConnectArgs;
+              this.connect(a.sessionId, a.sourceLang, a.targetLang, a.userConsent, a.voiceConfig, a.endpointingSilenceMs).catch(() => {});
+            }, delayMs);
+          }
         };
 
       } catch (err) {
@@ -172,15 +195,34 @@ export class LiveWebSocketClient {
     return this.sendControl({ action: 'flush' });
   }
 
+  sendUtteranceEnd(utteranceId = null) {
+    return this.sendControl({ action: 'utterance_end', utterance_id: utteranceId });
+  }
+
+  sendInterrupt(utteranceId = null) {
+    return this.sendControl({ action: 'interrupt', utterance_id: utteranceId });
+  }
+
+  sendSessionEnd() {
+    this.shouldAutoReconnect = false;
+    return this.sendControl({ action: 'session_end' });
+  }
+
   cancel() {
     return this.sendControl({ action: 'cancel' });
   }
 
   stopSession() {
+    this.shouldAutoReconnect = false;
     return this.sendControl({ action: 'stop' });
   }
 
   disconnect() {
+    this.shouldAutoReconnect = false;
+    if (this._reconnectTimer) {
+      clearTimeout(this._reconnectTimer);
+      this._reconnectTimer = null;
+    }
     this._stopHeartbeat();
     if (this.ws) {
       try {

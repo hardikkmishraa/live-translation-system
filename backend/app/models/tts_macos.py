@@ -34,6 +34,18 @@ class MacOSTTSProvider(BaseTTSProvider):
     """
 
     SUPPORTED_LANGUAGES = {"hi", "en"}
+    ALLOWED_VOICES = {
+        MACOS_VOICE_HI_FEMALE,
+        MACOS_VOICE_HI_MALE,
+        MACOS_VOICE_EN_FEMALE,
+        MACOS_VOICE_EN_MALE,
+    }
+    ACCENT_VOICES = {
+        "hi-in": MACOS_VOICE_HI_FEMALE,
+        "en-us": MACOS_VOICE_EN_FEMALE,
+        "en-gb": MACOS_VOICE_EN_MALE,
+        "en-in": MACOS_VOICE_HI_MALE,
+    }
 
     def __init__(self):
         self.temp_dir = TEMP_STORAGE_DIR
@@ -43,9 +55,27 @@ class MacOSTTSProvider(BaseTTSProvider):
             and sys.platform == "darwin"
         )
 
-    def _select_voice(self, target_lang: str, gender: str) -> str:
+    def _select_voice(
+        self,
+        target_lang: str,
+        gender: str,
+        voice_config: Optional[Any] = None,
+    ) -> str:
         is_hindi = target_lang.lower().startswith("hi") or target_lang.lower() == "hin"
         is_male = gender.lower() == "male"
+
+        requested_voice = getattr(voice_config, "voice_id", None) if voice_config else None
+        if requested_voice:
+            if requested_voice in self.ALLOWED_VOICES:
+                return requested_voice
+            logger.warning(f"[MacOSTTSProvider] Unknown voice_id '{requested_voice}'; using default voice.")
+
+        requested_accent = getattr(voice_config, "accent", None) if voice_config else None
+        if requested_accent:
+            mapped = self.ACCENT_VOICES.get(requested_accent.lower())
+            if mapped and ((is_hindi and requested_accent.lower().startswith("hi")) or (not is_hindi and requested_accent.lower().startswith("en"))):
+                return mapped
+            logger.warning(f"[MacOSTTSProvider] Unsupported accent '{requested_accent}' for '{target_lang}'; using default.")
 
         if is_hindi:
             return MACOS_VOICE_HI_MALE if is_male else MACOS_VOICE_HI_FEMALE
@@ -56,7 +86,8 @@ class MacOSTTSProvider(BaseTTSProvider):
         text: str,
         target_lang: str,
         preservation_plan: EmotionPreservationPlan,
-        speaker_gender: Optional[str] = None
+        speaker_gender: Optional[str] = None,
+        voice_config: Optional[Any] = None,
     ) -> TTSResult:
         t_start = time.perf_counter()
         clean_text = text.strip()
@@ -78,7 +109,7 @@ class MacOSTTSProvider(BaseTTSProvider):
             )
 
         gender = (speaker_gender or preservation_plan.detected_gender or "female").strip().lower()
-        voice = self._select_voice(target_lang, gender)
+        voice = self._select_voice(target_lang, gender, voice_config=voice_config)
 
         base_wpm = 175
         target_wpm = int(base_wpm * preservation_plan.rate_multiplier)

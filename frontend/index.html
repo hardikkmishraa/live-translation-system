@@ -5,441 +5,328 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="VoiceAffect: Bilingual Voice Translation System with Emotion Awareness (Hindi ⇄ English)">
   <title>VoiceAffect • Speak. Translate. Feel.</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300;12..96,500;12..96,700&family=Noto+Sans+Devanagari:wght@300;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/css/style.css">
 </head>
 <body>
+  <canvas id="dotGridCanvas" class="dot-grid-canvas" aria-hidden="true"></canvas>
 
   <div class="app-shell">
 
+    <!-- Minimal Top Bar: Brand + Language Swap + Voice + Studio -->
+    <header class="main-header">
+      <a href="#workspace" class="mark" id="brandLink">voiceaffect</a>
+
+      <div class="bar">
+        <button class="pill" id="btnSwapLanguage" type="button" title="Swap Language Direction" aria-label="Swap Language Direction">
+          <span id="pillLangSource">हिन्दी</span>
+          <span class="swap-arrows" aria-hidden="true">⇄</span>
+          <span id="pillLangTarget">English</span>
+        </button>
+
+        <button class="pill" id="btnToggleVoiceStudio" type="button" aria-expanded="false" aria-controls="voiceStudioPanel">
+          <span id="voiceStudioWorkspaceSummary">Voice</span>
+        </button>
+
+        <button class="pill theme-toggle" id="btnToggleTheme" type="button" aria-label="Switch to dark theme" title="Switch theme">
+          <span class="theme-toggle-icon" aria-hidden="true">☾</span>
+          <span class="theme-toggle-label">Dark</span>
+        </button>
+
+        <button class="pill" id="btnToggleSidebar" type="button" aria-expanded="false" aria-controls="appSidebar" aria-label="Toggle Navigation Sidebar">
+          Studio
+        </button>
+      </div>
+    </header>
+
+    <!-- Hidden compatibility container for automated test selectors & JS status sync -->
+    <div id="sectionLanding" class="app-section" style="display: none;" aria-hidden="true">
+      <button id="btnHeroStartLive" style="display:none;"></button>
+      <button id="btnHeroUpload" style="display:none;"></button>
+      <button id="btnHeroResearch" style="display:none;"></button>
+      <div id="backendStatusPill"><span id="backendStatusText">Backend connected</span></div>
+      <div id="deviceStatusPill"><span id="deviceStatusText">Apple Silicon / MPS</span></div>
+      <button id="btnHeaderSettings" aria-label="Workspace Settings"></button>
+      <select id="selectLanguageDirection" aria-label="Language Direction">
+        <option value="hi_to_en" selected>Hindi (हिंदी) ➔ English</option>
+        <option value="en_to_hi">English ➔ Hindi (हिंदी)</option>
+      </select>
+      <span id="voiceStatusTitle">Start a conversation</span>
+      <span id="voiceStatusSubtitle">Your microphone is ready</span>
+      <div id="recPulseIndicator" style="display:none;"></div>
+      <canvas id="liveVisualizerCanvas" width="300" height="48"></canvas>
+      <div id="visualizerOverlay"></div>
+    </div>
+
     <!-- ====================================================================
-         Sidebar Navigation
+         Right-Side Slide-Over Drawer (Voice Studio, Upload, History, Nav)
          ==================================================================== -->
-    <aside class="app-sidebar" id="appSidebar" aria-label="Sidebar Navigation">
-      <div class="sidebar-header">
-        <a href="#workspace" class="sidebar-brand" id="brandLink">
-          <div class="sidebar-logo-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path>
-              <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
-              <line x1="12" y1="19" x2="12" y2="22"></line>
-            </svg>
-          </div>
-          <div>
-            <div class="sidebar-brand-name">VoiceAffect</div>
-            <span class="sidebar-brand-badge">Hindi ⇄ English</span>
-          </div>
-        </a>
+    <aside class="app-sidebar" id="appSidebar" aria-label="Voice and Studio Drawer">
+      <div class="drawer-top-row">
+        <h2>Voice &amp; Studio</h2>
+        <button class="pill pill-sm" id="btnCloseSidebarDrawer" type="button" aria-label="Close Studio Drawer">Close</button>
       </div>
 
-      <!-- New Translation Action Button -->
-      <button class="btn-new-translation" id="btnNewTranslation" aria-label="Start New Translation">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5">
-          <line x1="12" y1="5" x2="12" y2="19"></line>
-          <line x1="5" y1="12" x2="19" y2="12"></line>
-        </svg>
-        New Translation
-      </button>
-
-      <!-- Sidebar Navigation Links -->
+      <!-- Navigation Pills -->
       <nav class="sidebar-nav">
-        <a href="#workspace" class="sidebar-nav-item nav-link active" id="navItemTranslator" data-section="workspace" aria-current="page">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-          </svg>
-          Translator
-        </a>
-        <button class="sidebar-nav-item" id="navItemHistory" aria-label="Open Translation History">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="12" r="10"></circle>
-            <polyline points="12 6 12 12 16 14"></polyline>
-          </svg>
-          History
-        </button>
-        <a href="#research" class="sidebar-nav-item nav-link" id="navItemResearch" data-section="research">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
-            <line x1="18" y1="20" x2="18" y2="10"></line>
-            <line x1="12" y1="20" x2="12" y2="4"></line>
-            <line x1="6" y1="20" x2="6" y2="14"></line>
-          </svg>
-          Research & Diagnostics
-        </a>
-        <button class="sidebar-nav-item" id="navItemSettings" aria-label="Open Settings">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="12" r="3"></circle>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-          </svg>
-          Settings
-        </button>
+        <a href="#workspace" class="sidebar-nav-item nav-link active" id="navItemTranslator" data-section="workspace" aria-current="page">Translator</a>
+        <button class="sidebar-nav-item" id="navItemHistory" type="button" aria-label="Open Translation History">History</button>
+        <a href="#research" class="sidebar-nav-item nav-link" id="navItemResearch" data-section="research">Research</a>
+        <button class="sidebar-nav-item" id="navItemSettings" type="button" aria-label="Open Settings">Settings</button>
+        <button class="sidebar-nav-item" id="btnNewTranslation" type="button" aria-label="Start New Translation">New Session</button>
       </nav>
 
-      <!-- Sidebar Footer -->
-      <div class="sidebar-footer">
-        <div class="sidebar-footer-info">
-          <span>Sarvam AI NMT</span>
-          <span style="color: #34d399;">Active</span>
+      <!-- Mode Switcher (Live / Upload) -->
+      <div class="drawer-section-card">
+        <div class="drawer-section-title">Input Mode</div>
+        <div class="segmented-tabs" role="tablist" aria-label="Input Mode">
+          <button class="segmented-tab active" id="tabWorkspaceLive" role="tab" aria-selected="true" type="button">Live Mic</button>
+          <button class="segmented-tab" id="tabWorkspaceUpload" role="tab" aria-selected="false" type="button">Upload File</button>
         </div>
-        <div class="sidebar-footer-info">
-          <span>Whisper Tiny & SER</span>
-          <span style="color: #60a5fa;">Ready</span>
+
+        <div id="viewWorkspaceLive" style="margin-top: 10px; font-size: 0.82rem; color: var(--mute);">
+          Tap the center orb anytime to start or stop live bilingual translation.
+        </div>
+
+        <!-- File Upload View -->
+        <div id="viewWorkspaceUpload" style="display: none; margin-top: 12px;">
+          <div class="upload-dropzone" id="uploadDropzone" tabindex="0" role="button" aria-label="Upload Audio Dropzone">
+            <input type="file" id="audioFileInput" accept="audio/*,video/mp4,video/webm" class="visually-hidden">
+            <div class="drop-title">Drop audio file, or <span>browse</span></div>
+            <div class="drop-desc">WAV, MP3, M4A, OGG, FLAC, WebM (Max 25MB)</div>
+          </div>
+          <div class="file-selected-box" id="fileSelectedBox" style="display: none;">
+            <span id="selectedFileName">filename.wav</span>
+            <button class="btn-icon" id="btnClearSelectedFile" type="button" aria-label="Remove selected file">&times;</button>
+          </div>
+          <div style="margin-top: 10px;">
+            <button class="pill is-active" id="btnProcessUploadedAudio" type="button" disabled style="width: 100%; justify-content: center;">
+              Translate Audio File
+            </button>
+          </div>
         </div>
       </div>
+
+      <!-- Voice & Accent Studio Panel (Phase 24B.2) -->
+      <section class="voice-studio-panel drawer-section-card" id="voiceStudioPanel" style="display: block;" aria-label="Voice and Accent Studio">
+        <div class="voice-studio-header">
+          <div>
+            <h3 class="voice-studio-title">Your Voice</h3>
+            <p class="voice-studio-subtitle">Tune Hindi &amp; English voice, accent, and prosody.</p>
+          </div>
+          <div class="voice-studio-header-actions">
+            <span class="voice-studio-summary-chip" id="voiceStudioSummaryBadge">Auto</span>
+            <button class="btn-icon" id="btnCloseVoiceStudio" type="button" aria-label="Close Voice Studio">&times;</button>
+          </div>
+        </div>
+
+        <div class="voice-studio-status-row">
+          <div class="voice-studio-status loading" id="voiceStudioCapStatus">Loading voice capabilities...</div>
+          <button class="pill pill-sm" id="btnRetryVoiceCaps" type="button" style="display: none;">Retry</button>
+        </div>
+
+        <div class="voice-studio-session-hint" id="voiceStudioSessionHint" style="display: none;">
+          Live session active — saved changes apply to your next session.
+        </div>
+
+        <div class="voice-studio-mode-row" role="group" aria-label="Voice Mode">
+          <button class="voice-mode-btn active" id="btnVoiceModeDefault" type="button">Default Voice</button>
+          <button class="voice-mode-btn disabled" id="btnVoiceModeCustom" type="button" disabled title="Custom voice cloning will be available in a future update">
+            Custom Cloned <span class="coming-soon-badge">Coming Soon</span>
+          </button>
+        </div>
+
+        <div class="voice-studio-grid">
+          <div class="voice-field">
+            <label for="voiceStudioLang">Language</label>
+            <select id="voiceStudioLang" class="form-select">
+              <option value="en">English (en)</option>
+              <option value="hi">Hindi (hi)</option>
+            </select>
+          </div>
+
+          <div class="voice-field">
+            <label for="voiceStudioProvider">Provider</label>
+            <select id="voiceStudioProvider" class="form-select">
+              <option value="auto">Auto (Default)</option>
+            </select>
+          </div>
+
+          <div class="voice-field">
+            <label for="voiceStudioAccent">Accent</label>
+            <select id="voiceStudioAccent" class="form-select">
+              <option value="">Provider Default</option>
+            </select>
+          </div>
+
+          <div class="voice-field">
+            <label for="voiceStudioVoice">Voice</label>
+            <select id="voiceStudioVoice" class="form-select">
+              <option value="">Provider Default</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="voice-studio-sliders">
+          <div class="voice-slider-item">
+            <div class="voice-slider-header">
+              <label for="voiceStudioPitch">Pitch</label>
+              <span id="voiceStudioPitchVal">0.00</span>
+            </div>
+            <input type="range" id="voiceStudioPitch" min="-0.5" max="0.5" step="0.05" value="0">
+            <div class="voice-slider-hint" id="voiceStudioPitchHint" style="display: none;"></div>
+          </div>
+
+          <div class="voice-slider-item">
+            <div class="voice-slider-header">
+              <label for="voiceStudioSpeed">Speed</label>
+              <span id="voiceStudioSpeedVal">1.00x</span>
+            </div>
+            <input type="range" id="voiceStudioSpeed" min="0.5" max="2.0" step="0.05" value="1.0">
+            <div class="voice-slider-hint" id="voiceStudioSpeedHint" style="display: none;"></div>
+          </div>
+
+          <div class="voice-slider-item">
+            <div class="voice-slider-header">
+              <label for="voiceStudioExpressiveness">Expressiveness</label>
+              <span id="voiceStudioExpressivenessVal">100%</span>
+            </div>
+            <input type="range" id="voiceStudioExpressiveness" min="0" max="1" step="0.05" value="1.0">
+            <div class="voice-slider-hint" id="voiceStudioExpressivenessHint" style="display: none;"></div>
+          </div>
+
+          <div class="voice-slider-item">
+            <div class="voice-slider-header">
+              <label for="voiceStudioPause">Pause Scale</label>
+              <span id="voiceStudioPauseVal">1.00x</span>
+            </div>
+            <input type="range" id="voiceStudioPause" min="0.5" max="2.0" step="0.05" value="1.0">
+            <div class="voice-slider-hint" id="voiceStudioPauseHint" style="display: none;"></div>
+          </div>
+        </div>
+
+        <div class="voice-studio-notes" id="voiceStudioProviderNotes" style="display: none;"></div>
+
+        <div class="voice-studio-preview-box">
+          <label for="voiceStudioPreviewText">Preview</label>
+          <div class="voice-preview-controls">
+            <input type="text" id="voiceStudioPreviewText" class="form-input" placeholder="Sample sentence to preview...">
+            <button class="pill pill-sm" id="btnPreviewVoice" type="button">Hear preview</button>
+            <button class="pill pill-sm" id="btnStopPreviewVoice" type="button" disabled>Stop</button>
+          </div>
+          <div class="voice-studio-preview-status" id="voiceStudioPreviewStatus"></div>
+        </div>
+
+        <div class="voice-studio-footer">
+          <button class="pill pill-sm" id="btnResetVoiceConfig" type="button">Reset</button>
+          <button class="pill pill-sm is-active" id="btnApplyVoiceConfig" type="button">Apply</button>
+        </div>
+      </section>
     </aside>
 
     <!-- ====================================================================
-         Main Application Workspace
+         Main Editorial Stage
          ==================================================================== -->
     <div class="app-main-content">
-
-      <!-- Main Top Header -->
-      <header class="main-header">
-        <div class="main-header-left">
-          <button class="btn-icon btn-sidebar-toggle" id="btnToggleSidebar" aria-label="Toggle Navigation Sidebar">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
-              <line x1="3" y1="12" x2="21" y2="12"></line>
-              <line x1="3" y1="6" x2="21" y2="6"></line>
-              <line x1="3" y1="18" x2="21" y2="18"></line>
-            </svg>
-          </button>
-          <div class="header-app-title">VoiceAffect</div>
-        </div>
-
-        <div class="main-header-right">
-          <!-- Backend Connection Status Pill (matching user photo) -->
-          <div class="status-pill-green" id="backendStatusPill" title="Backend Server Status">
-            <span class="status-dot-green"></span>
-            <span id="backendStatusText">Backend connected</span>
-          </div>
-
-          <!-- Hardware Acceleration Pill -->
-          <div class="status-pill-subtle" id="deviceStatusPill" title="Inference Hardware Acceleration">
-            <span id="deviceStatusText">Apple Silicon / MPS</span>
-          </div>
-
-          <!-- Header Settings Trigger -->
-          <button class="btn-icon" id="btnHeaderSettings" title="Workspace Settings" aria-label="Workspace Settings">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="12" cy="12" r="3"></circle>
-              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-            </svg>
-          </button>
-        </div>
-      </header>
-
-      <!-- Hidden compatibility container for automated test selectors -->
-      <div id="sectionLanding" class="app-section" style="display: none;" aria-hidden="true">
-        <button id="btnHeroStartLive" style="display:none;"></button>
-        <button id="btnHeroUpload" style="display:none;"></button>
-        <button id="btnHeroResearch" style="display:none;"></button>
-      </div>
-
-      <!-- ====================================================================
-           MAIN TRANSLATION WORKSPACE SECTION
-           ==================================================================== -->
       <main class="workspace-container">
         <section class="app-section active" id="sectionWorkspace" aria-labelledby="workspaceTitle">
           <h2 id="workspaceTitle" class="visually-hidden">Live Speech Translation Workspace</h2>
 
-          <!-- Hero Headline (matching user photo) -->
-          <div class="workspace-hero">
-            <div class="workspace-hero-brand">VoiceAffect</div>
-            <h1 class="workspace-hero-title">Speak. Translate. Feel.</h1>
-            <p class="workspace-hero-subtitle">Your detected tone guides how the English translation is spoken.</p>
-          </div>
+          <div class="stage-main">
+            <!-- Top 1fr: Letter-by-letter translated output -->
+            <p class="say" id="sayText" aria-live="polite"></p>
 
-          <!-- Centerpiece Voice Card (matching user photo) -->
-          <div class="voice-centerpiece-card">
+            <!-- Center: Living Morphing Orb Microphone -->
+            <button id="mainMicButton" type="button" aria-pressed="false" aria-label="Start speaking">
+              <span class="orb-ring orb-ring-1" aria-hidden="true"></span>
+              <span class="orb-ring orb-ring-2" aria-hidden="true"></span>
+              <span class="orb-ring orb-ring-3" aria-hidden="true"></span>
+              <span class="core" aria-hidden="true"></span>
+            </button>
 
-            <!-- Prominent Circular Microphone Button -->
-            <div class="hero-mic-wrapper">
-              <button class="hero-mic-button" id="mainMicButton" title="Click to start speaking" aria-label="Microphone Button">
-                <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path>
-                  <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
-                  <line x1="12" y1="19" x2="12" y2="22"></line>
-                </svg>
-              </button>
-            </div>
+            <!-- Bottom 1fr: Detected Emotion, Original Speech & Minimal Controls -->
+            <div class="stage-lower">
+              <p class="hear" id="hearText">
+                <b id="hearEmotion">Tap the orb and speak</b>
+                <span id="hearOriginal">Your words appear here, translated in your own tone.</span>
+              </p>
 
-            <!-- Dynamic Voice Status Headings -->
-            <h3 class="voice-card-status-title" id="voiceStatusTitle">Start a conversation</h3>
-            <p class="voice-card-status-sub" id="voiceStatusSubtitle">Your microphone is ready</p>
-
-            <!-- Language Pill Selector -->
-            <div class="pill-language-capsule">
-              <span class="pill-lang-label" id="pillLangSource">Hindi</span>
-              <button class="btn-pill-swap" id="btnSwapLanguage" title="Swap Language Direction" aria-label="Swap Language Direction">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M7 16V4M7 4L3 8M7 4L11 8M17 8V20M17 20L21 16M17 20L13 16"></path>
-                </svg>
-              </button>
-              <span class="pill-lang-label" id="pillLangTarget">English</span>
-            </div>
-
-            <!-- Programmatic select element for direction management -->
-            <select id="selectLanguageDirection" class="form-select" style="display: none;" aria-label="Language Direction">
-              <option value="hi_to_en" selected>Hindi (हिंदी) ➔ English</option>
-              <option value="en_to_hi">English ➔ Hindi (हिंदी)</option>
-            </select>
-
-            <!-- Waveform Canvas inside Centerpiece -->
-            <div class="voice-waveform-area">
-              <canvas id="liveVisualizerCanvas" class="voice-waveform-canvas" width="600" height="60" aria-label="Audio Visualizer"></canvas>
-              <span class="waveform-placeholder-hint" id="visualizerStatusOverlay">Click microphone to speak</span>
-            </div>
-
-            <!-- Voice Action Toolbar (Mode tabs + Controls) -->
-            <div class="voice-actions-toolbar">
-              <!-- Mode Tabs -->
-              <div class="segmented-control" role="tablist" aria-label="Workspace Input Mode">
-                <button class="segmented-tab active" id="tabWorkspaceLive" role="tab" aria-selected="true">
-                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path>
-                    <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
-                  </svg>
-                  Live Speech
-                </button>
-                <button class="segmented-tab" id="tabWorkspaceUpload" role="tab" aria-selected="false">
-                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                    <polyline points="17 8 12 3 7 8"></polyline>
-                    <line x1="12" y1="3" x2="12" y2="15"></line>
-                  </svg>
-                  Upload File
-                </button>
+              <div id="livePartialCaptionBox" class="live-partial-caption-stream" style="display: none;">
+                <span id="livePartialCaptionText"></span>
               </div>
 
-              <!-- Live Control Buttons -->
-              <div id="viewWorkspaceLive" style="display: inline-flex; align-items: center; gap: 8px;">
-                <button class="btn btn-primary" id="btnStartLiveSpeech">
-                  <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor">
-                    <polygon points="5 3 19 12 5 21 5 3"></polygon>
-                  </svg>
-                  Start Speaking
-                </button>
-                <button class="btn btn-secondary" id="btnPauseLiveSpeech" disabled>
-                  <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor">
-                    <rect x="6" y="4" width="4" height="16"></rect>
-                    <rect x="14" y="4" width="4" height="16"></rect>
-                  </svg>
-                  Pause
-                </button>
-                <button class="btn btn-danger" id="btnStopLiveSpeech" disabled>
-                  <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor">
-                    <rect x="5" y="5" width="14" height="14"></rect>
-                  </svg>
-                  Stop
-                </button>
-                <button class="btn btn-secondary" id="btnFlushLiveSpeech" disabled title="Translate current sentence immediately">
-                  Translate Now
-                </button>
-                <button class="btn btn-secondary" id="btnLoadDemoSample" title="Load sample for UI inspection">
-                  Demo Sample
-                </button>
-              </div>
-
-              <!-- Pulse Recording Indicator -->
-              <div class="rec-pulse-indicator" id="recPulseIndicator" style="display: none;">
-                <span class="rec-dot"></span> RECORDING
+              <div class="stage-controls-row">
+                <button class="pill pill-sm" id="btnStartLiveSpeech" type="button">Start Conversation</button>
+                <button class="pill pill-sm" id="btnPauseLiveSpeech" type="button" disabled>Mute</button>
+                <button class="pill pill-sm" id="btnStopLiveSpeech" type="button" disabled>End Conversation</button>
+                <button class="pill pill-sm" id="btnFlushLiveSpeech" type="button" disabled>Translate Now</button>
+                <button class="pill pill-sm is-active" id="btnManualPlayAudio" type="button" style="display: none;">Play Audio</button>
+                <button class="pill pill-sm" id="btnDownloadAudio" type="button" disabled>Download WAV</button>
               </div>
             </div>
-
-            <!-- Alternative File Upload View -->
-            <div id="viewWorkspaceUpload" style="display: none; width: 100%; max-width: 540px; margin-top: 16px;">
-              <div class="upload-dropzone" id="uploadDropzone" tabindex="0" role="button" aria-label="Upload Audio Dropzone">
-                <input type="file" id="audioFileInput" accept="audio/*,video/mp4,video/webm" class="visually-hidden">
-                <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8">
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                  <polyline points="17 8 12 3 7 8"></polyline>
-                  <line x1="12" y1="3" x2="12" y2="15"></line>
-                </svg>
-                <div class="drop-title">Drag & drop audio file, or <span>browse</span></div>
-                <div class="drop-desc">WAV, MP3, M4A, OGG, FLAC, WebM (Max 25MB)</div>
-              </div>
-              <div class="file-selected-box" id="fileSelectedBox" style="display: none;">
-                <span id="selectedFileName">filename.wav</span>
-                <button class="btn-icon" id="btnClearSelectedFile" aria-label="Remove selected file">&times;</button>
-              </div>
-              <div style="margin-top: 10px;">
-                <button class="btn btn-primary" id="btnProcessUploadedAudio" disabled style="width: 100%;">
-                  Translate Audio File
-                </button>
-              </div>
-            </div>
-
           </div>
 
           <!-- Error & Notice Banner -->
           <div class="notice-box error" id="errorBanner" style="display: none;" role="alert">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="12" cy="12" r="10"></circle>
-              <line x1="12" y1="8" x2="12" y2="12"></line>
-              <line x1="12" y1="16" x2="12.01" y2="16"></line>
-            </svg>
-            <div style="flex: 1;">
-              <span id="errorMessageText">An error occurred during translation processing.</span>
-            </div>
-            <button class="btn btn-secondary" id="btnRetryAction" style="padding: 3px 8px; font-size: 11px;">Retry</button>
+            <span id="errorMessageText" style="flex:1;">An error occurred during translation processing.</span>
+            <button class="pill pill-sm" id="btnRetryAction" type="button">Retry</button>
           </div>
 
           <!-- ====================================================================
-               Dual Separated Result Panels (matching user photo)
+               Folded Away: Pipeline Details, Transcripts & Audio Players
                ==================================================================== -->
-          <div class="translation-panels-grid">
+          <details class="telemetry-disclosure" id="telemetryDisclosure">
+            <summary>Pipeline details</summary>
+            <div class="telemetry-popover-card">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+                <span class="emotion-badge-pill" id="dominantEmotionBadge">Neutral</span>
+                <span class="emotion-confidence-text" id="emotionConfidenceBadge">Conf: --%</span>
+                <span class="tag-badge" id="emotionModelStatusBadge">SER Ready</span>
+                <span class="tag-badge" id="totalLatencyPill">Latency: -- ms</span>
+              </div>
 
-            <!-- Left Panel: Original Speech -->
-            <div class="translation-panel-card" id="cardOriginalSpeech">
-              <div class="panel-header-row">
-                <span class="panel-title-label">ORIGINAL SPEECH</span>
-                <div class="panel-header-actions">
-                  <span class="panel-badge" id="sourceLangBadge">Hindi</span>
-                  <span class="confidence-tag" id="asrConfidenceBadge">Confidence: --</span>
-                  <button class="btn-copy" id="btnCopySource" title="Copy transcript">
-                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
-                      <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-                      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-                    </svg>
-                    Copy
-                  </button>
+              <div id="pipelineFourStagesGrid">
+                <div class="stage-pipeline-card">
+                  <span class="stage-pipeline-title">Listen</span>
+                  <em class="stage-pipeline-primary" id="stageDetectedEmotionText">Neutral</em>
+                  <span class="stage-pipeline-meta" id="stageEmotionMetaText">SER Ready</span>
+                </div>
+                <div class="stage-pipeline-card">
+                  <span class="stage-pipeline-title">Translate</span>
+                  <em class="stage-pipeline-primary" id="stageTranslationStatusText">Sarvam NMT</em>
+                  <span class="stage-pipeline-meta" id="stageTranslationMetaText">Direct REST</span>
+                </div>
+                <div class="stage-pipeline-card">
+                  <span class="stage-pipeline-title">Prosody</span>
+                  <em class="stage-pipeline-primary" id="stageProsodyStatusText">Balanced</em>
+                  <span class="stage-pipeline-meta" id="stageProsodyMetaText">Rate: 1.00x</span>
+                </div>
+                <div class="stage-pipeline-card">
+                  <span class="stage-pipeline-title">Speak</span>
+                  <em class="stage-pipeline-primary" id="stageTtsStatusText">Auto TTS</em>
+                  <span class="stage-pipeline-meta" id="stageTtsMetaText">Ready</span>
                 </div>
               </div>
 
-              <!-- Spoken Transcription Body -->
-              <div class="panel-transcript-body" id="sourceTranscriptText">
-                <span class="panel-transcript-placeholder">Spoken words will appear here...</span>
-              </div>
-
-              <!-- Live Partial Caption Stream -->
-              <div id="livePartialCaptionBox" class="live-partial-caption-stream" style="display: none;">
-                <span class="live-caption-tag">Live:</span>
-                <span id="livePartialCaptionText"></span>
-              </div>
-
-              <!-- Recorded Audio Player -->
-              <div class="panel-audio-row">
-                <span class="panel-badge">Recorded Audio</span>
-                <audio id="originalAudioPlayer" controls style="display: none; height: 28px; width: 65%;"></audio>
-              </div>
-            </div>
-
-            <!-- Right Panel: Translated Speech -->
-            <div class="translation-panel-card" id="cardTranslatedSpeech">
-              <div class="panel-header-row">
-                <span class="panel-title-label">TRANSLATION</span>
-                <div class="panel-header-actions">
-                  <span class="panel-badge accent" id="targetLangBadge">English</span>
-                  <button class="btn-copy" id="btnCopyTranslated" title="Copy translation">
-                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
-                      <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-                      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-                    </svg>
-                    Copy
-                  </button>
-                  <button class="btn-icon" id="btnDownloadAudio" disabled title="Download Translated Audio (WAV)">
-                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                      <polyline points="7 10 12 15 17 10"></polyline>
-                      <line x1="12" y1="15" x2="12" y2="3"></line>
-                    </svg>
-                  </button>
+              <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); display: grid; gap: 8px; font-size: 0.8rem;">
+                <div id="cardOriginalSpeech">
+                  <span id="sourceLangBadge">Hindi</span> · <span id="asrConfidenceBadge">--</span>
+                  <button class="btn-copy" id="btnCopySource" type="button" style="margin-left:6px;">Copy</button>
+                  <div id="sourceTranscriptText" style="color: var(--ink); margin-top: 2px;">Spoken words will appear here...</div>
+                  <audio id="originalAudioPlayer" controls style="display: none; height: 28px; width: 100%; margin-top: 4px;"></audio>
+                </div>
+                <div id="cardTranslatedSpeech">
+                  <span id="targetLangBadge">English</span>
+                  <button class="btn-copy" id="btnCopyTranslated" type="button" style="margin-left:6px;">Copy</button>
+                  <div id="translatedTranscriptText" style="color: var(--ink); margin-top: 2px;">Translated speech will appear here...</div>
+                  <audio id="generatedAudioPlayer" controls style="display: none; height: 28px; width: 100%; margin-top: 4px;"></audio>
                 </div>
               </div>
-
-              <!-- Translated Text Body -->
-              <div class="panel-transcript-body" id="translatedTranscriptText">
-                <span class="panel-transcript-placeholder">Translated speech will appear here...</span>
-              </div>
-
-              <!-- Synthesized Audio Player -->
-              <div class="panel-audio-row">
-                <span class="panel-badge accent">Synthesized Voice</span>
-                <audio id="generatedAudioPlayer" controls style="display: none; height: 28px; width: 65%;"></audio>
-              </div>
             </div>
+          </details>
 
-          </div>
-
-          <!-- ====================================================================
-               Compact Emotion Component & 4-Stage Pipeline Experience
-               ==================================================================== -->
-          <div class="emotion-compact-card">
-            <div class="emotion-card-left">
-              <span class="emotion-label-title">Detected voice emotion:</span>
-              <span class="emotion-badge-pill" id="dominantEmotionBadge">Neutral</span>
-              <span class="emotion-confidence-text" id="emotionConfidenceBadge">Conf: --%</span>
-            </div>
-            <div style="display: flex; align-items: center; gap: 8px;">
-              <span class="tag-badge" id="emotionModelStatusBadge" title="Wav2Vec2 SER Model Status">SER Ready</span>
-              <span class="tag-badge" id="totalLatencyPill">Latency: -- ms</span>
-            </div>
-          </div>
-
-          <!-- 4 stages: detected emotion, translation, emotion-shaped voice, speech output -->
-          <div class="pipeline-four-stages-grid" id="pipelineFourStagesGrid">
-            <!-- Stage 1: Detected Emotion -->
-            <div class="stage-pipeline-card">
-              <div class="stage-pipeline-header">
-                <span class="stage-num-badge">1</span>
-                <span class="stage-pipeline-title">Detected Emotion</span>
-              </div>
-              <div class="stage-pipeline-body">
-                <div class="stage-pipeline-primary" id="stageDetectedEmotionText">😐 Neutral</div>
-                <div class="stage-pipeline-meta" id="stageEmotionMetaText">Model: IEMOCAP Wav2Vec2-XLSR · Conf: --%</div>
-              </div>
-            </div>
-
-            <!-- Stage 2: Sarvam Translation -->
-            <div class="stage-pipeline-card">
-              <div class="stage-pipeline-header">
-                <span class="stage-num-badge">2</span>
-                <span class="stage-pipeline-title">Sarvam Translation</span>
-              </div>
-              <div class="stage-pipeline-body">
-                <div class="stage-pipeline-primary" id="stageTranslationStatusText">Sarvam AI NMT</div>
-                <div class="stage-pipeline-meta" id="stageTranslationMetaText">Model: mayura:v1 · Direct REST</div>
-              </div>
-            </div>
-
-            <!-- Stage 3: Emotion-shaped English voice -->
-            <div class="stage-pipeline-card">
-              <div class="stage-pipeline-header">
-                <span class="stage-num-badge">3</span>
-                <span class="stage-pipeline-title">Emotion in English voice</span>
-              </div>
-              <div class="stage-pipeline-body">
-                <div class="stage-pipeline-primary" id="stageProsodyStatusText">Prosody Plan Ready</div>
-                <div class="stage-pipeline-meta" id="stageProsodyMetaText">Rate: 1.00x · Pitch: 1.00x (Eq. 8 zl)</div>
-              </div>
-            </div>
-
-            <!-- Stage 4: TTS Speech Output -->
-            <div class="stage-pipeline-card">
-              <div class="stage-pipeline-header">
-                <span class="stage-num-badge">4</span>
-                <span class="stage-pipeline-title">English voice output</span>
-              </div>
-              <div class="stage-pipeline-body">
-                <div class="stage-pipeline-primary" id="stageTtsStatusText">macOS say</div>
-                <div class="stage-pipeline-meta" id="stageTtsMetaText">Voice: Samantha · Baseline Acoustic</div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Prominent Hindi RAVDESS Limitation Banner (Displays when Hindi evaluated on English SER) -->
-          <div id="languageWarningBox" class="language-limitation-banner" style="display: none;">
-            <div class="limitation-banner-icon">⚠️</div>
-            <div class="limitation-banner-content">
-              <strong>Cross-Lingual SER Limitation:</strong>
-              <span id="languageWarningText">Wav2Vec2 XLSR SER was trained on the English RAVDESS corpus. Inference on Hindi speech reflects acoustic prosody rather than validated Hindi affective phonology.</span>
-            </div>
-          </div>
-
-          <!-- Truth in Advertising Disclosure -->
-          <div class="synthesis-disclosure-banner">
-            <span class="disclosure-dot"></span>
-            <span id="synthesisDisclosureText">Truth in Advertising: Synthesis uses heuristic tempo/pitch prosody adaptation (Eq. 8). macOS native speech synthesis uses fixed baseline acoustic units; zero neural emotion-conditioned vocoder or voice cloning is claimed.</span>
-          </div>
-
-          <!-- Hidden components required for internal binding & diagnostic reporting -->
           <div style="display: none;" aria-hidden="true">
             <span id="wsStatusPill"><span id="wsStatusDot"></span><span id="wsStatusText"></span></span>
             <span id="playbackQueuePill"><span id="playbackQueueDot"></span><span id="playbackQueueText"></span></span>
@@ -451,6 +338,7 @@
             <div id="stageNmt"></div>
             <div id="stageTts"></div>
             <div id="stageDone"></div>
+            <span id="synthesisDisclosureText"></span>
           </div>
 
           <!-- Collapsible Technical Details -->

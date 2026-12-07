@@ -19,7 +19,8 @@ class BaseTTSProvider(ABC):
         text: str,
         target_lang: str,
         preservation_plan: EmotionPreservationPlan,
-        speaker_gender: Optional[str] = None
+        speaker_gender: Optional[str] = None,
+        voice_config: Optional[Any] = None,
     ) -> TTSResult:
         """
         Synthesizes text into audio with prosody and emotion conditioning.

@@ -38,24 +38,63 @@ class EdgeTTSProvider(BaseTTSProvider):
     Supports Hindi ('hi-IN') and English ('en-US' / 'en-IN') with expressive prosody controls.
     """
 
+    ACCENT_VOICES = {
+        "hi-IN": {"female": "hi-IN-SwaraNeural", "male": "hi-IN-MadhurNeural"},
+        "en-IN": {"female": "en-IN-NeerjaNeural", "male": "en-IN-PrabhatNeural"},
+        "en-US": {"female": "en-US-JennyNeural", "male": "en-US-GuyNeural"},
+        "en-GB": {"female": "en-GB-SoniaNeural", "male": "en-GB-RyanNeural"},
+        "en-AU": {"female": "en-AU-NatashaNeural", "male": "en-AU-WilliamNeural"},
+    }
+
     def __init__(self):
         self.temp_dir = TEMP_STORAGE_DIR
         self._is_available = _EDGE_TTS_AVAILABLE
 
-    def _select_voice(self, target_lang: str, gender: str) -> str:
+    @classmethod
+    def all_known_voices(cls) -> set:
+        voices = {
+            EDGE_TTS_VOICE_HI_FEMALE, EDGE_TTS_VOICE_HI_MALE,
+            EDGE_TTS_VOICE_EN_FEMALE, EDGE_TTS_VOICE_EN_MALE,
+        }
+        for gender_map in cls.ACCENT_VOICES.values():
+            voices.update(gender_map.values())
+        return voices
+
+    def _select_voice(
+        self,
+        target_lang: str,
+        gender: str,
+        voice_config: Optional[Any] = None,
+    ) -> str:
         is_hindi = target_lang.lower().startswith("hi") or target_lang.lower() == "hin"
-        is_male = gender.lower() == "male"
+        gender_key = "male" if gender.lower() == "male" else "female"
+
+        requested_voice = getattr(voice_config, "voice_id", None) if voice_config else None
+        if requested_voice:
+            if requested_voice in self.all_known_voices():
+                return requested_voice
+            logger.warning(f"[EdgeTTSProvider] Unknown voice_id '{requested_voice}'; using accent/default voice.")
+
+        requested_accent = getattr(voice_config, "accent", None) if voice_config else None
+        if requested_accent:
+            # Match accent case-insensitively
+            for acc_key, gmap in self.ACCENT_VOICES.items():
+                if acc_key.lower() == requested_accent.lower():
+                    if (is_hindi and acc_key.startswith("hi")) or (not is_hindi and acc_key.startswith("en")):
+                        return gmap[gender_key]
+            logger.warning(f"[EdgeTTSProvider] Unsupported accent '{requested_accent}' for '{target_lang}'; using default.")
 
         if is_hindi:
-            return EDGE_TTS_VOICE_HI_MALE if is_male else EDGE_TTS_VOICE_HI_FEMALE
-        return EDGE_TTS_VOICE_EN_MALE if is_male else EDGE_TTS_VOICE_EN_FEMALE
+            return EDGE_TTS_VOICE_HI_MALE if gender_key == "male" else EDGE_TTS_VOICE_HI_FEMALE
+        return EDGE_TTS_VOICE_EN_MALE if gender_key == "male" else EDGE_TTS_VOICE_EN_FEMALE
 
     def synthesize(
         self,
         text: str,
         target_lang: str,
         preservation_plan: EmotionPreservationPlan,
-        speaker_gender: Optional[str] = None
+        speaker_gender: Optional[str] = None,
+        voice_config: Optional[Any] = None,
     ) -> TTSResult:
         t_start = time.perf_counter()
         clean_text = text.strip()
@@ -77,7 +116,7 @@ class EdgeTTSProvider(BaseTTSProvider):
             )
 
         gender = (speaker_gender or preservation_plan.detected_gender or "female").strip().lower()
-        voice = self._select_voice(target_lang, gender)
+        voice = self._select_voice(target_lang, gender, voice_config=voice_config)
 
         # Convert prosody multipliers to SSML prosody strings
         rate_pct = int(round((preservation_plan.rate_multiplier - 1.0) * 100))

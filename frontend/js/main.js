@@ -10,8 +10,41 @@ import { AudioCaptureManager, WaveformVisualizer } from './audio.js';
 import { ResultsRenderer } from './results.js';
 import { ResearchInsightsRenderer } from './research.js';
 import { ProgressivePlaybackQueue } from './playback_queue.js';
+import { VoiceStudioController } from './voice_studio.js';
+import { initDotGridBackground } from './dot_grid.js';
+import { ConversationState, ConversationStateMachine } from './conversation_state.js';
+import { VADController } from './vad_controller.js';
+import { TurnManager, VoiceState } from './turn_manager.js';
 
 document.addEventListener('DOMContentLoaded', () => {
+  const destroyDotGrid = initDotGridBackground('dotGridCanvas');
+  window.addEventListener('beforeunload', destroyDotGrid, { once: true });
+  // --- Appearance: explicit light / dark theme, independent of system changes ---
+  const themeButton = document.getElementById('btnToggleTheme');
+  const themeIcon = themeButton?.querySelector('.theme-toggle-icon');
+  const themeLabel = themeButton?.querySelector('.theme-toggle-label');
+  const applyTheme = (theme) => {
+    document.documentElement.dataset.theme = theme;
+    const isDark = theme === 'dark';
+    if (themeIcon) themeIcon.textContent = isDark ? '☀' : '☾';
+    if (themeLabel) themeLabel.textContent = isDark ? 'Light' : 'Dark';
+    if (themeButton) {
+      themeButton.setAttribute('aria-label', `Switch to ${isDark ? 'light' : 'dark'} theme`);
+      themeButton.setAttribute('aria-pressed', String(isDark));
+      themeButton.title = `Switch to ${isDark ? 'light' : 'dark'} theme`;
+    }
+  };
+  let savedTheme = null;
+  try { savedTheme = localStorage.getItem('voiceaffect-theme'); } catch (_) {}
+  applyTheme(savedTheme === 'light' || savedTheme === 'dark'
+    ? savedTheme
+    : (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+  themeButton?.addEventListener('click', () => {
+    const nextTheme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    applyTheme(nextTheme);
+    try { localStorage.setItem('voiceaffect-theme', nextTheme); } catch (_) {}
+  });
+
   // --- Service Instances ---
   const api = new ApiClient();
   const wsClient = new LiveWebSocketClient();
@@ -19,13 +52,107 @@ document.addEventListener('DOMContentLoaded', () => {
   const research = new ResearchInsightsRenderer(api);
   research.init();
 
+  const voiceStudio = new VoiceStudioController(api, {
+    isLiveSessionActive: () => wsClient.isConnected
+  });
+  voiceStudio.init();
+
+  // Opening editorial phrase in #sayText
+  results.renderEditorialStage('Speak. Be heard in every language, in your own tone.', undefined, 'calm', 'en', true);
+
   // Progressive Audio Playback Queue (Phase 6)
   const toggleAutoPlay = document.getElementById('toggleAutoPlaySpeech');
+  let echoTailTimer = null;
+  const hearEmotionEl = document.getElementById('hearEmotion');
+
+  const turnManager = new TurnManager({
+    onInterrupt: ({ utteranceId }) => {
+      playbackQueue.bumpGeneration();
+      playbackQueue.stopAndClear({ preserveSequence: true });
+      wsClient.sendInterrupt(utteranceId);
+    },
+  });
+
+  const vadController = new VADController({
+    endpointingSilenceMs: 800,
+    onSpeechStart: ({ utteranceId }) => {
+      turnManager.setState(VoiceState.USER_SPEAKING, { utteranceId, label: 'Listening to you...' });
+    },
+    onUtteranceEnd: ({ utteranceId }) => {
+      turnManager.setState(VoiceState.PROCESSING, { utteranceId, label: 'Translating...' });
+      wsClient.sendUtteranceEnd(utteranceId);
+    },
+    onBargeIn: ({ utteranceId }) => {
+      turnManager.handleBargeIn(utteranceId);
+    },
+    onLevel: (rms) => {
+      if (mainMicButton && document.body.dataset.voiceState === VoiceState.USER_SPEAKING) {
+        const scale = Math.min(1.18, 1.0 + rms * 1.4);
+        mainMicButton.style.setProperty('--orb-mic-scale', scale.toFixed(3));
+      }
+    },
+  });
+
+  const convState = new ConversationStateMachine((nextState, _prevState, detail) => {
+    const label = detail?.label || '';
+    const stateMap = {
+      [ConversationState.IDLE]: VoiceState.IDLE,
+      [ConversationState.LISTENING]: VoiceState.LISTENING,
+      [ConversationState.SPEECH_DETECTED]: VoiceState.USER_SPEAKING,
+      [ConversationState.SPEECH_FINALIZING]: VoiceState.PROCESSING,
+      [ConversationState.PROCESSING]: VoiceState.PROCESSING,
+      [ConversationState.TRANSLATION_READY]: VoiceState.PROCESSING,
+      [ConversationState.SPEAKING]: VoiceState.SPEAKING_TRANSLATION,
+      [ConversationState.ERROR]: VoiceState.ERROR,
+      [ConversationState.STOPPED]: VoiceState.IDLE,
+    };
+    turnManager.setState(stateMap[nextState] || VoiceState.IDLE, { label });
+    if (voiceStatusTitle && label) voiceStatusTitle.textContent = label;
+    if (hearEmotionEl && label && nextState !== ConversationState.TRANSLATION_READY) {
+      hearEmotionEl.textContent = label;
+    }
+    if (mainMicButton) {
+      mainMicButton.classList.toggle('listening', nextState === ConversationState.LISTENING || nextState === ConversationState.SPEECH_DETECTED);
+      mainMicButton.classList.toggle('processing', nextState === ConversationState.PROCESSING || nextState === ConversationState.SPEECH_FINALIZING);
+    }
+  });
+
   const playbackQueue = new ProgressivePlaybackQueue({
     maxQueueSize: 10,
     autoPlay: toggleAutoPlay ? toggleAutoPlay.checked : true,
     onStatusChange: (status) => {
       results.renderPlaybackQueueStatus(status);
+    },
+    onPlaybackStart: () => {
+      if (echoTailTimer) {
+        clearTimeout(echoTailTimer);
+        echoTailTimer = null;
+      }
+      vadController.setPlaybackSpeaking(true);
+      audioManager.setEchoSuppressed(true);
+      convState.transition(ConversationState.SPEAKING, { label: 'Speaking...' });
+    },
+    onPlaybackComplete: () => {
+      if (echoTailTimer) clearTimeout(echoTailTimer);
+      echoTailTimer = setTimeout(() => {
+        echoTailTimer = null;
+        vadController.setPlaybackSpeaking(false);
+        audioManager.setEchoSuppressed(false);
+        if (audioManager.isRecording && !audioManager.isPaused) {
+          convState.transition(ConversationState.LISTENING, { label: 'Listening again...' });
+        }
+      }, 250);
+    },
+    onAutoplayBlocked: () => {
+      audioManager.setEchoSuppressed(false);
+      results.showManualPlayPrompt();
+    },
+    onPlaybackError: ({ segmentId }) => {
+      audioManager.setEchoSuppressed(false);
+      results.showError(`Audio playback failed for segment #${segmentId}. Use Download WAV or Play Audio to retry.`);
+      if (audioManager.isRecording && !audioManager.isPaused) {
+        convState.transition(ConversationState.LISTENING, { label: 'Listening again...' });
+      }
     }
   });
 
@@ -41,12 +168,30 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Audio Capture with Resampling & Device Disconnection Listener
   let recordedBlob = null;
+  let zeroRmsStreak = 0;
+  let silentMicWarned = false;
   const audioManager = new AudioCaptureManager(
-    (pcmBuffer) => {
-      // Dispatch streaming 16kHz PCM chunk to active WebSocket
+    (pcmBuffer, rms, floatResampled) => {
+      if (rms < 0.0001) {
+        zeroRmsStreak += 1;
+        if (zeroRmsStreak >= 15 && !silentMicWarned) {
+          silentMicWarned = true;
+          results.showError('Microphone input is silent (0.0 RMS). Check macOS/browser microphone permissions or unmute your input device.');
+        }
+      } else {
+        zeroRmsStreak = 0;
+        silentMicWarned = false;
+      }
+
+      // Feed client-side VAD & dispatch streaming 16kHz PCM chunk to active WebSocket
       if (wsClient.isConnected) {
         wsClient.sendAudioChunk(pcmBuffer);
         setPipelineStage('recording');
+        if (floatResampled) {
+          vadController.processFrame(floatResampled, 16000);
+        } else if (rms >= 0.012 && convState.state === ConversationState.LISTENING) {
+          convState.transition(ConversationState.SPEECH_DETECTED, { label: 'Speech detected...' });
+        }
       }
     },
     () => {
@@ -136,6 +281,9 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     if (sectionKey === 'research') {
       research.refreshAll();
+    }
+    if (typeof closeAllOverlays === 'function') {
+      closeAllOverlays();
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -323,10 +471,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
   wsClient.onMessageCallback = (msg) => {
     if (msg.type === 'recording_started' || msg.type === 'session_acknowledged') {
-      console.log(`[LiveTranslate] Recording/Session initialized: ${msg.session_id}`);
+      console.log(`[LiveTranslate] Recording/Session initialized: ${msg.session_id} (gen ${msg.generation_id})`);
+      playbackQueue.setSession(msg.session_id, msg.generation_id, true);
       if (voiceStatusSubtitle) voiceStatusSubtitle.textContent = 'Streaming speech... Speak naturally';
     } else if (msg.type === 'audio_chunk_received') {
-      // Chunk telemetry receipt
+      if (msg.in_speech && convState.state === ConversationState.LISTENING) {
+        convState.transition(ConversationState.SPEECH_DETECTED, { label: 'Speech detected...' });
+      }
       console.debug(`[LiveTranslate] Chunk #${msg.chunk_index} received (RMS: ${msg.rms})`);
     } else if (msg.type === 'partial_transcript') {
       results.renderPartialTranscript(msg.source_transcript);
@@ -334,7 +485,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } else if (msg.type === 'final_transcript') {
       results.hidePartialTranscript();
       setPipelineStage('ser');
-      if (voiceStatusTitle) voiceStatusTitle.textContent = 'Finalizing translation...';
+      convState.transition(ConversationState.PROCESSING, { label: 'Translating...' });
     } else if (msg.type === 'emotion_updated' || msg.type === 'emotion_update') {
       setPipelineStage('nmt');
       console.log(`[LiveTranslate] Emotion smoothed: ${msg.detected_emotion} (Valence: ${msg.valence}, Arousal: ${msg.arousal})`);
@@ -342,28 +493,76 @@ document.addEventListener('DOMContentLoaded', () => {
       setPipelineStage('tts');
       console.log(`[LiveTranslate] Translation complete: "${msg.translated_text}" via ${msg.provider} (${msg.latency_ms}ms)`);
     } else if (msg.type === 'audio_ready') {
+      convState.transition(ConversationState.TRANSLATION_READY, { label: 'Speaking...' });
       if (msg.audio_base64) {
-        playbackQueue.enqueueSegment(msg.segment_id, msg.audio_base64, true);
+        playbackQueue.enqueueSegment(msg.segment_id, msg.audio_base64, true, {
+          sessionId: msg.session_id,
+          generationId: msg.generation_id
+        });
+      } else if (msg.audio_url) {
+        playbackQueue.enqueueSegment(msg.segment_id, msg.audio_url, false, {
+          sessionId: msg.session_id,
+          generationId: msg.generation_id
+        });
+      }
+    } else if (msg.type === 'translation_error') {
+      results.showError(msg.message || 'Translation failed. Check Sarvam API billing/credits.');
+      if (mainMicButton) {
+        mainMicButton.classList.remove('processing');
+        mainMicButton.classList.toggle('recording', audioManager.isRecording);
+      }
+      if (audioManager.isRecording && !audioManager.isPaused) {
+        convState.transition(ConversationState.LISTENING, { label: 'Listening again...' });
+      }
+    } else if (msg.type === 'tts_error') {
+      results.showError(msg.message || 'Translation completed, but speech generation failed.');
+      if (audioManager.isRecording && !audioManager.isPaused) {
+        convState.transition(ConversationState.LISTENING, { label: 'Listening again...' });
       }
     } else if (msg.type === 'translation_chunk') {
       results.hidePartialTranscript();
       setPipelineStage('done');
       results.renderSuccess(msg, recordedBlob, false);
+      if (msg.translation_status === 'failed' || (msg.source_transcript && !msg.translated_text)) {
+        results.showError(msg.translation_error || 'Translation failed for this speech segment.');
+      }
 
-      if (voiceStatusTitle) voiceStatusTitle.textContent = 'Translation ready';
-      if (voiceStatusSubtitle) voiceStatusSubtitle.textContent = 'Click microphone to continue conversation';
-      if (mainMicButton) mainMicButton.classList.remove('recording', 'processing');
+      if (mainMicButton) {
+        mainMicButton.classList.remove('processing');
+        mainMicButton.classList.toggle('recording', audioManager.isRecording);
+      }
 
       // Add to session history
       addHistoryItem(msg.source_transcript, msg.translated_text, msg.detected_emotion);
 
-      if (msg.audio_base64 && !playbackQueue.isPlaying) {
-        playbackQueue.enqueueSegment(msg.segment_id, msg.audio_base64, true);
+      if (msg.audio_base64) {
+        playbackQueue.enqueueSegment(msg.segment_id, msg.audio_base64, true, {
+          sessionId: msg.session_id,
+          generationId: msg.generation_id
+        });
+      } else if (msg.audio_url) {
+        playbackQueue.enqueueSegment(msg.segment_id, msg.audio_url, false, {
+          sessionId: msg.session_id,
+          generationId: msg.generation_id
+        });
+      } else if (audioManager.isRecording && !audioManager.isPaused) {
+        convState.transition(ConversationState.LISTENING, { label: 'Listening again...' });
       }
     } else if (msg.type === 'cancelled') {
       results.hidePartialTranscript();
+      playbackQueue.bumpGeneration(msg.generation_id);
+      playbackQueue.stopAndClear();
+      audioManager.setEchoSuppressed(false);
       setPipelineStage('idle');
+      if (audioManager.isRecording && !audioManager.isPaused) {
+        convState.transition(ConversationState.LISTENING, { label: 'Listening...' });
+      }
     } else if (msg.type === 'processing_error' || msg.type === 'error') {
+      if (msg.segment_id) {
+        playbackQueue.skipSegment(msg.segment_id);
+      }
+      audioManager.setEchoSuppressed(false);
+      convState.transition(ConversationState.ERROR, { label: 'Error — check status' });
       results.showError(`Live Streaming Error (${msg.error_code || 'WS'}): ${msg.message}`);
       if (mainMicButton) mainMicButton.classList.remove('recording', 'processing');
     }
@@ -380,7 +579,9 @@ document.addEventListener('DOMContentLoaded', () => {
         tgtLang = 'hi';
       }
 
-      await wsClient.connect(null, srcLang, tgtLang, false);
+      results.resetSessionDisplay('Listening...', srcLang === 'hi' ? 'Speak naturally in Hindi' : 'Speak naturally in English');
+      await wsClient.connect(null, srcLang, tgtLang, false, voiceStudio.getActiveVoiceConfig());
+      voiceStudio._renderSummary();
 
       const analyser = await audioManager.start();
       visualizer.attachAnalyser(analyser);
@@ -394,6 +595,8 @@ document.addEventListener('DOMContentLoaded', () => {
       if (mainMicButton) {
         mainMicButton.classList.add('recording');
         mainMicButton.classList.remove('processing');
+        mainMicButton.setAttribute('aria-pressed', 'true');
+        mainMicButton.setAttribute('aria-label', 'Stop speaking');
       }
       if (voiceStatusTitle) voiceStatusTitle.textContent = 'Listening...';
       if (voiceStatusSubtitle) {
@@ -403,6 +606,7 @@ document.addEventListener('DOMContentLoaded', () => {
       recIndicator.style.display = 'inline-flex';
       if (visualizerOverlay) visualizerOverlay.style.display = 'none';
       setPipelineStage('recording');
+      convState.transition(ConversationState.LISTENING, { label: 'Listening...' });
 
     } catch (err) {
       wsClient.disconnect();
@@ -413,52 +617,50 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // Pause / Resume Live Speech
+  // Mute / Unmute Microphone
   btnPauseLive.addEventListener('click', () => {
     if (!audioManager.isPaused) {
       audioManager.pause();
-      btnPauseLive.innerHTML = `
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
-          <polygon points="5 3 19 12 5 21 5 3"></polygon>
-        </svg> Resume`;
+      btnPauseLive.textContent = 'Unmute';
       recIndicator.style.opacity = '0.5';
-      if (voiceStatusSubtitle) voiceStatusSubtitle.textContent = 'Recording paused';
+      if (voiceStatusSubtitle) voiceStatusSubtitle.textContent = 'Microphone muted';
     } else {
       audioManager.resume();
-      btnPauseLive.innerHTML = `
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
-          <rect x="6" y="4" width="4" height="16"></rect>
-          <rect x="14" y="4" width="4" height="16"></rect>
-        </svg> Pause`;
+      if (playbackQueue.currentAudio && playbackQueue.currentAudio.paused) {
+        playbackQueue.currentAudio.play().catch(() => {});
+      }
+      btnPauseLive.textContent = 'Mute';
       recIndicator.style.opacity = '1.0';
-      if (voiceStatusSubtitle) voiceStatusSubtitle.textContent = 'Listening... Speak now';
+      if (voiceStatusSubtitle) voiceStatusSubtitle.textContent = 'Listening... Speak naturally';
     }
   });
 
-  // Stop Live Speech
+  // End Conversation
   btnStopLive.addEventListener('click', () => {
+    if (echoTailTimer) {
+      clearTimeout(echoTailTimer);
+      echoTailTimer = null;
+    }
     recordedBlob = audioManager.stop();
     visualizer.stop();
     wsClient.stopSession();
-    playbackQueue.stopAndClear();
+    playbackQueue.stopAndClear({ preserveSequence: true });
     results.hidePartialTranscript();
 
     btnStartLive.disabled = false;
     btnPauseLive.disabled = true;
-    btnPauseLive.innerHTML = `
-      <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
-        <rect x="6" y="4" width="4" height="16"></rect>
-        <rect x="14" y="4" width="4" height="16"></rect>
-      </svg> Pause`;
+    btnPauseLive.textContent = 'Mute';
     btnStopLive.disabled = true;
     btnFlushLive.disabled = true;
 
     if (mainMicButton) {
-      mainMicButton.classList.remove('recording');
+      mainMicButton.classList.remove('recording', 'listening');
       mainMicButton.classList.add('processing');
+      mainMicButton.setAttribute('aria-pressed', 'false');
+      mainMicButton.setAttribute('aria-label', 'Start speaking');
     }
-    if (voiceStatusTitle) voiceStatusTitle.textContent = 'Translating...';
-    if (voiceStatusSubtitle) voiceStatusSubtitle.textContent = 'Processing speech with Whisper & Sarvam AI...';
+    convState.transition(ConversationState.STOPPED, { label: 'Conversation ended' });
+    if (voiceStatusSubtitle) voiceStatusSubtitle.textContent = 'Processing any final speech...';
 
     recIndicator.style.display = 'none';
     if (visualizerOverlay) visualizerOverlay.style.display = 'block';
@@ -481,9 +683,9 @@ document.addEventListener('DOMContentLoaded', () => {
       showSection('workspace');
       switchWorkspaceTab('live');
 
-      // Reset displayed texts
-      document.getElementById('sourceTranscriptText').innerHTML = '<span class="panel-transcript-placeholder">Spoken words will appear here...</span>';
-      document.getElementById('translatedTranscriptText').innerHTML = '<span class="panel-transcript-placeholder">Translated speech will appear here...</span>';
+      // Reset displayed texts & stage
+      results.resetSessionDisplay();
+      results.renderEditorialStage('Speak. Be heard in every language, in your own tone.', undefined, 'calm', 'en', true);
       if (voiceStatusTitle) voiceStatusTitle.textContent = 'Start a conversation';
       if (voiceStatusSubtitle) voiceStatusSubtitle.textContent = 'Your microphone is ready';
       if (mainMicButton) mainMicButton.classList.remove('recording', 'processing');
@@ -598,16 +800,36 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Mobile Sidebar Toggle
+  // Studio Drawer Toggle & Close
   const btnToggleSidebar = document.getElementById('btnToggleSidebar');
+  const btnCloseSidebarDrawer = document.getElementById('btnCloseSidebarDrawer');
+  const btnToggleVoiceStudio = document.getElementById('btnToggleVoiceStudio');
+
+  function toggleStudioDrawer(forceOpen = null) {
+    if (!appSidebar) return;
+    const nextOpen = forceOpen !== null ? forceOpen : !appSidebar.classList.contains('open');
+    appSidebar.classList.toggle('open', nextOpen);
+    if (backdrop) backdrop.classList.toggle('open', nextOpen);
+    if (btnToggleSidebar) btnToggleSidebar.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+    if (btnToggleVoiceStudio) btnToggleVoiceStudio.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+  }
+
   if (btnToggleSidebar) {
-    btnToggleSidebar.addEventListener('click', () => {
-      if (appSidebar) {
-        appSidebar.classList.toggle('open');
-        if (backdrop) backdrop.classList.toggle('open', appSidebar.classList.contains('open'));
-      }
+    btnToggleSidebar.addEventListener('click', () => toggleStudioDrawer());
+  }
+  if (btnCloseSidebarDrawer) {
+    btnCloseSidebarDrawer.addEventListener('click', closeAllOverlays);
+  }
+  if (btnToggleVoiceStudio) {
+    btnToggleVoiceStudio.addEventListener('click', () => {
+      const panel = document.getElementById('voiceStudioPanel');
+      if (panel) panel.style.display = 'block';
+      toggleStudioDrawer(true);
     });
   }
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeAllOverlays();
+  });
 
   // --- Upload Recording Mode ---
   const dropzoneEl = document.getElementById('uploadDropzone');
@@ -692,7 +914,8 @@ document.addEventListener('DOMContentLoaded', () => {
         currentUploadedFile,
         sLang,
         tLang,
-        true
+        true,
+        voiceStudio.getActiveVoiceConfig()
       );
       setPipelineStage('done');
       results.renderSuccess(response, currentUploadedFile, toggleAutoPlay ? toggleAutoPlay.checked : true);
@@ -711,65 +934,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // --- Demonstration Sample Loader ---
-  const btnLoadDemoSample = document.getElementById('btnLoadDemoSample');
-  if (btnLoadDemoSample) {
-    btnLoadDemoSample.addEventListener('click', async () => {
-      btnLoadDemoSample.disabled = true;
-      btnLoadDemoSample.textContent = 'Translating Sample...';
-      setPipelineStage('asr');
-
-      try {
-        setPipelineStage('nmt');
-        const textResponse = await api.translateText(
-          'नमस्ते, आप कैसे हैं?',
-          'hi',
-          'en',
-          'neutral',
-          true
-        );
-
-        setPipelineStage('done');
-        results.renderSuccess({
-          source_language: textResponse.source_lang,
-          target_language: textResponse.target_lang,
-          source_transcript: textResponse.source_text,
-          translated_text: textResponse.translated_text,
-          asr_confidence: 1.0,
-          detected_emotion: textResponse.emotion,
-          emotion_probabilities: null,
-          valence: null,
-          arousal: null,
-          dominance: null,
-          gating_weight_z: textResponse.preservation_plan ? textResponse.preservation_plan.gating_weight_z : null,
-          preservation_plan: textResponse.preservation_plan,
-          expressive_synthesis_supported: textResponse.expressive_synthesis_supported,
-          emotional_fidelity_status: textResponse.emotional_fidelity_status,
-          speaker_similarity_retained: textResponse.speaker_similarity_retained,
-          synthesis_voice_used: textResponse.synthesis_voice_used,
-          audio_base64: textResponse.audio_base64,
-          audio_url: textResponse.audio_url,
-          latency: {
-            asr_ms: 0.0,
-            ser_ms: 0.0,
-            nmt_ms: textResponse.latency_ms,
-            tts_ms: 0.0,
-            total_pipeline_ms: textResponse.latency_ms
-          }
-        }, null, toggleAutoPlay ? toggleAutoPlay.checked : true);
-
-        // Add to history
-        addHistoryItem(textResponse.source_text, textResponse.translated_text, textResponse.emotion);
-
-      } catch (err) {
-        setPipelineStage('idle');
-        results.showError(`Sample Execution Error: ${err.message}`, () => {
-          btnLoadDemoSample.click();
-        });
-      } finally {
-        btnLoadDemoSample.disabled = false;
-        btnLoadDemoSample.textContent = 'Demo Sample';
-      }
-    });
-  }
+  // Tab visibility safeguard: resume suspended AudioContext on return
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && audioManager.audioContext && audioManager.audioContext.state === 'suspended') {
+      audioManager.audioContext.resume().catch(() => {});
+    }
+  });
 });

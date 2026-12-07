@@ -18,6 +18,8 @@ export class AudioCaptureManager {
 
     this.isRecording = false;
     this.isPaused = false;
+    this.isMuted = false;
+    this.isEchoSuppressed = false;
     this.recordedChunks = [];
     this.currentRms = 0.0;
 
@@ -66,7 +68,7 @@ export class AudioCaptureManager {
           channelCount: 1,
           echoCancellation: true,
           noiseSuppression: true,
-          autoGainControl: true
+          autoGainControl: false
         }
       });
     } catch (err) {
@@ -96,8 +98,11 @@ export class AudioCaptureManager {
     // 4. Initialize Web Audio Context
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     this.audioContext = new AudioContextClass();
+    if (this.audioContext.state === 'suspended') {
+      await this.audioContext.resume();
+    }
     const inputSampleRate = this.audioContext.sampleRate;
-    console.log(`[AudioCapture] Initialized: Native rate = ${inputSampleRate}Hz -> Target = 16000Hz Mono PCM`);
+    console.log(`[AudioCapture] Initialized: Native rate = ${inputSampleRate}Hz -> Target = 16000Hz Mono PCM (AGC=off)`);
 
     this.sourceNode = this.audioContext.createMediaStreamSource(this.mediaStream);
     this.analyserNode = this.audioContext.createAnalyser();
@@ -112,7 +117,7 @@ export class AudioCaptureManager {
     this.scriptProcessor.connect(this.audioContext.destination);
 
     this.scriptProcessor.onaudioprocess = (event) => {
-      if (!this.isRecording || this.isPaused) return;
+      if (!this.isRecording || this.isPaused || this.isMuted || this.isEchoSuppressed) return;
 
       const rawSamples = event.inputBuffer.getChannelData(0);
 
@@ -133,10 +138,13 @@ export class AudioCaptureManager {
         pcm16[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
       }
 
+      if (this.recordedChunks.length >= 750) {
+        this.recordedChunks.shift();
+      }
       this.recordedChunks.push(new Int16Array(pcm16));
 
       if (this.onChunkReady) {
-        this.onChunkReady(pcm16.buffer, this.currentRms);
+        this.onChunkReady(pcm16.buffer, this.currentRms, resampled);
       }
     };
 
@@ -175,6 +183,7 @@ export class AudioCaptureManager {
   pause() {
     if (!this.isRecording || this.isPaused) return;
     this.isPaused = true;
+    this.isMuted = true;
     this.pauseStartTime = Date.now();
   }
 
@@ -185,11 +194,18 @@ export class AudioCaptureManager {
       this.pauseStartTime = null;
     }
     this.isPaused = false;
+    this.isMuted = false;
+  }
+
+  setEchoSuppressed(suppressed) {
+    this.isEchoSuppressed = Boolean(suppressed);
   }
 
   stop() {
     this.isRecording = false;
     this.isPaused = false;
+    this.isMuted = false;
+    this.isEchoSuppressed = false;
     this.currentRms = 0.0;
     this._stopDurationTimer();
 
@@ -226,8 +242,22 @@ export class AudioCaptureManager {
     if (originRate === 16000) return samples;
 
     const ratio = originRate / 16000;
-    const newLength = Math.round(samples.length / ratio);
+    const newLength = Math.max(1, Math.round(samples.length / ratio));
     const result = new Float32Array(newLength);
+
+    if (ratio > 1.0) {
+      // Anti-aliased box-averaging downsampler (prevents 48kHz -> 16kHz high-freq aliasing)
+      for (let i = 0; i < newLength; i++) {
+        const start = Math.floor(i * ratio);
+        const end = Math.min(samples.length, Math.max(start + 1, Math.floor((i + 1) * ratio)));
+        let sum = 0.0;
+        for (let j = start; j < end; j++) {
+          sum += samples[j];
+        }
+        result[i] = sum / (end - start);
+      }
+      return result;
+    }
 
     for (let i = 0; i < newLength; i++) {
       const originIndex = i * ratio;

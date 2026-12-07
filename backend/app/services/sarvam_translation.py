@@ -71,6 +71,10 @@ class SarvamAuthError(SarvamTranslationError):
     """Raised on HTTP 401 or 403 — invalid, missing, or forbidden API key."""
 
 
+class SarvamBillingError(SarvamTranslationError):
+    """Raised on HTTP 402 — key accepted, but account lacks credits or active subscription."""
+
+
 class SarvamRateLimitError(SarvamTranslationError):
     """Raised on HTTP 429 — quota or rate limit exceeded."""
 
@@ -332,8 +336,8 @@ class SarvamTranslationService:
                 )
                 return parsed
 
-            except (SarvamAuthError, SarvamRequestError, SarvamResponseError):
-                # Permanent failure: Do NOT retry authentication, bad request, or validation errors
+            except (SarvamAuthError, SarvamBillingError, SarvamRequestError, SarvamResponseError):
+                # Permanent failure: Do NOT retry authentication, billing, bad request, or validation errors
                 raise
 
             except (SarvamRateLimitError, SarvamServerError, SarvamTimeoutError) as transient_err:
@@ -355,6 +359,10 @@ class SarvamTranslationService:
             except Exception as unk_err:
                 last_exception = unk_err
                 sanitized_msg = sanitize_sensitive_data(str(unk_err), self._api_key)
+                if any(code in sanitized_msg for code in ("HTTP 401", "HTTP 402", "HTTP 403", "insufficient_quota_error")):
+                    raise SarvamTranslationError(
+                        f"Sarvam translation failed (non-retryable): {sanitized_msg}"
+                    ) from unk_err
                 if attempt < total_allowed_attempts:
                     backoff = self.BASE_BACKOFF_SECONDS * (2 ** (attempt - 1))
                     logger.warning(
@@ -406,6 +414,11 @@ class SarvamTranslationService:
                     raise SarvamAuthError(
                         f"Authentication failed (HTTP {status_code}). Verify SARVAM_API_KEY. Details: {sanitized_body}"
                     ) from http_err
+                if status_code == 402:
+                    raise SarvamBillingError(
+                        f"Sarvam billing/subscription required (HTTP 402). API key was accepted, "
+                        f"but account credits or subscription are insufficient. Details: {sanitized_body}"
+                    ) from http_err
                 if status_code == 429:
                     raise SarvamRateLimitError(
                         f"Sarvam rate limit or quota exceeded (HTTP 429). Details: {sanitized_body}"
@@ -445,6 +458,12 @@ class SarvamTranslationService:
             if status_code in (401, 403):
                 raise SarvamAuthError(
                     f"Authentication failed (HTTP {status_code}). Verify SARVAM_API_KEY. Details: {sanitized_body}"
+                )
+
+            if status_code == 402:
+                raise SarvamBillingError(
+                    f"Sarvam billing/subscription required (HTTP 402). API key was accepted, "
+                    f"but account credits or subscription are insufficient. Details: {sanitized_body}"
                 )
 
             if status_code == 429:

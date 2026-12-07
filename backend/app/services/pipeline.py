@@ -178,6 +178,7 @@ class LiveTranslationPipeline:
         user_consent_for_voice_cloning: bool = False,
         request_id: Optional[str] = None,
         disable_ser: bool = False,
+        voice_config: Optional[Any] = None,
     ) -> PipelineResult:
         t_pipeline_start = time.perf_counter()
         req_id = request_id or uuid.uuid4().hex
@@ -201,7 +202,7 @@ class LiveTranslationPipeline:
                 asr_status="no_speech_detected",
                 ser_status="skipped_silence",
                 ser_model_id=None,
-                ser_model_provider=getattr(self.ser, "_provider_name", "iemocap"),
+                ser_model_provider="skipped_silence",
                 ser_latency_ms=0.0,
                 asr_confidence=0.0,
                 detected_emotion=None,
@@ -276,8 +277,23 @@ class LiveTranslationPipeline:
                 ser_res, ser_status, ser_warn = future_ser.result()
         else:
             asr_res, asr_status, asr_warn, asr_err = self._run_asr_safe(proc_audio, sample_rate, forced_source_lang)
-            ser_lang = forced_source_lang or asr_res.language
-            ser_res, ser_status, ser_warn = self._run_ser_safe(proc_audio, sample_rate, ser_lang)
+            if not asr_res.text.strip():
+                ser_res = SERResult(
+                    top_emotion="neutral",
+                    probabilities={"neutral": 1.0},
+                    valence=0.5,
+                    arousal=0.5,
+                    dominance=0.5,
+                    latency_ms=0.0,
+                    model_name="ser_skipped_empty_asr",
+                    is_demo=False,
+                    details={"status": "skipped", "reason": "empty_or_failed_asr"}
+                )
+                ser_status = "skipped"
+                ser_warn = None
+            else:
+                ser_lang = forced_source_lang or asr_res.language
+                ser_res, ser_status, ser_warn = self._run_ser_safe(proc_audio, sample_rate, ser_lang)
 
         t_asr_ser_total_ms = (time.perf_counter() - t_asr_ser_start) * 1000.0
 
@@ -310,7 +326,9 @@ class LiveTranslationPipeline:
                 asr_status=asr_status,
                 ser_status=ser_status,
                 ser_model_id=ser_res.model_name,
-                ser_model_provider=ser_res.details.get("model_provider", getattr(self.ser, "_provider_name", "iemocap")),
+                ser_model_provider=ser_res.details.get("model_provider") or (
+                    "skipped" if ser_status in ("skipped", "disabled_neutral") else "iemocap"
+                ),
                 ser_latency_ms=ser_res.latency_ms,
                 asr_confidence=asr_res.confidence,
                 detected_emotion=ser_res.top_emotion,
@@ -409,10 +427,11 @@ class LiveTranslationPipeline:
                     text=nmt_res.translated_text,
                     target_lang=target_lang,
                     preservation_plan=preservation_plan,
-                    speaker_gender=detected_gender
+                    speaker_gender=detected_gender,
+                    voice_config=voice_config,
                 )
                 if tts_res_obj.audio_bytes:
-                    tts_status = "success"
+                    tts_status = "fallback" if tts_res_obj.details.get("fallback_used") else "success"
                     tts_audio_b64 = base64.b64encode(tts_res_obj.audio_bytes).decode("ascii")
                     tts_audio_fname = tts_res_obj.details.get("audio_filename")
                 else:

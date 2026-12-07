@@ -22,10 +22,21 @@ from backend.app.config import (
     TTS_VOICE_HI_MALE,
     TTS_VOICE_EN_FEMALE,
     TTS_VOICE_EN_MALE,
+    resolve_sarvam_api_key,
 )
 from backend.app.models.base import TTSResult, EmotionPreservationPlan, ModelHealthStatus
 from backend.app.models.tts_base import BaseTTSProvider
+from backend.app.services.sarvam_diagnostics import classify_sarvam_http_error
 from backend.app.utils.logger import logger
+
+
+class SarvamTTSProviderError(RuntimeError):
+    """Structured, credential-safe error for Sarvam TTS failures."""
+
+    def __init__(self, message: str, category: str = "provider_service_failure", status_code: Optional[int] = None):
+        super().__init__(message)
+        self.category = category
+        self.status_code = status_code
 
 
 class SarvamTTSProvider(BaseTTSProvider):
@@ -84,21 +95,54 @@ class SarvamTTSProvider(BaseTTSProvider):
         },
     }
 
+    BASELINE_SPEAKERS = {
+        "kavya", "aditya", "simran", "dev", "amelia", "rohan", "ritu",
+        "roopa", "amit", "ratan", "shubh", "sophia", "chandrika", "zarina",
+        "ashwin", "rustom",
+    }
+
     def __init__(
         self,
         api_key: Optional[str] = None,
         model: Optional[str] = None,
         timeout: float = 12.0,
     ):
-        self.api_key = (api_key or SARVAM_API_KEY or "").strip()
+        self._explicit_api_key = api_key
+        resolved_key, _ = resolve_sarvam_api_key()
+        self.api_key = (api_key if api_key is not None else (resolved_key or SARVAM_API_KEY or "")).strip()
         self.model = model or SARVAM_TTS_MODEL
         self.timeout = timeout
         self.temp_dir = TEMP_STORAGE_DIR
 
-    def _select_speaker(self, lang_code: str, gender: str, emotion: str) -> str:
+    @classmethod
+    def all_known_speakers(cls) -> set:
+        speakers = set(cls.BASELINE_SPEAKERS)
+        for lang_map in cls.SPEAKER_PERSONAS.values():
+            for gender_map in lang_map.values():
+                speakers.update(gender_map.values())
+        return speakers
+
+    def _select_speaker(
+        self,
+        lang_code: str,
+        gender: str,
+        emotion: str,
+        voice_config: Optional[Any] = None,
+    ) -> str:
         lang_key = "hi" if lang_code.startswith("hi") else "en"
         gender_key = "male" if gender == "male" else "female"
-        emotion_key = emotion.lower()
+
+        requested_voice = getattr(voice_config, "voice_id", None) if voice_config else None
+        if requested_voice:
+            if requested_voice in self.all_known_speakers():
+                return requested_voice
+            logger.warning(
+                f"[SarvamTTSProvider] Unknown voice_id '{requested_voice}'; falling back to emotion persona."
+            )
+
+        # If user sets expressiveness=0.0, keep neutral persona instead of expressive persona
+        expr = getattr(voice_config, "expressiveness", 1.0) if voice_config else 1.0
+        emotion_key = "neutral" if expr <= 0.0 else emotion.lower()
 
         # Fallback to configured default if persona mapping not found
         lang_dict = self.SPEAKER_PERSONAS.get(lang_key, {}).get(gender_key, {})
@@ -116,13 +160,17 @@ class SarvamTTSProvider(BaseTTSProvider):
         text: str,
         target_lang: str,
         preservation_plan: EmotionPreservationPlan,
-        speaker_gender: Optional[str] = None
+        speaker_gender: Optional[str] = None,
+        voice_config: Optional[Any] = None,
     ) -> TTSResult:
         t_start = time.perf_counter()
         clean_text = text.strip()
 
         if not self.api_key:
-            raise RuntimeError("SARVAM_API_KEY is not configured for SarvamTTSProvider.")
+            raise SarvamTTSProviderError(
+                "Sarvam API key is missing.",
+                category="missing_key",
+            )
 
         if not clean_text:
             latency_ms = (time.perf_counter() - t_start) * 1000.0
@@ -146,14 +194,26 @@ class SarvamTTSProvider(BaseTTSProvider):
             else:
                 clean_text = clean_text[:487] + "..."
 
-        # Map target language code
+        # Map target language code (Sarvam supports hi-IN and en-IN only)
         t_code = target_lang.lower().strip()
         is_hindi = t_code.startswith("hi") or t_code == "hin"
         sarvam_lang = "hi-IN" if is_hindi else "en-IN"
 
+        requested_accent = getattr(voice_config, "accent", None) if voice_config else None
+        if requested_accent and requested_accent.lower() != sarvam_lang.lower():
+            logger.warning(
+                f"[SarvamTTSProvider] Accent '{requested_accent}' is not supported by Sarvam; "
+                f"using '{sarvam_lang}'."
+            )
+
         # Determine gender and speaker persona
         gender = (speaker_gender or preservation_plan.detected_gender or "female").strip().lower()
-        speaker = self._select_speaker("hi" if is_hindi else "en", gender, preservation_plan.emotion)
+        speaker = self._select_speaker(
+            "hi" if is_hindi else "en",
+            gender,
+            preservation_plan.emotion,
+            voice_config=voice_config,
+        )
 
         # Acoustic parameter mapping
         # Sarvam bulbul v3 & v4 accepts pitch [-0.5, 0.5], pace [0.5, 2.0], loudness [0.5, 2.0]
@@ -182,7 +242,7 @@ class SarvamTTSProvider(BaseTTSProvider):
             with httpx.Client(timeout=self.timeout) as client:
                 response = client.post(self.ENDPOINT, headers=headers, json=payload)
 
-            # If bulbul:v4-flash is temporarily unavailable (HTTP 503), try bulbul:v3 with baseline persona
+            # Bounded single retry for 429 or 503 transient errors; NEVER retry 401/403/402
             active_model = self.model
             if response.status_code == 503 and "bulbul:v4-flash" in self.model:
                 logger.warning("[SarvamTTSProvider] bulbul:v4-flash 503 unavailable; retrying with bulbul:v3 fallback")
@@ -198,20 +258,44 @@ class SarvamTTSProvider(BaseTTSProvider):
                 if response.status_code == 200:
                     speaker = fallback_speaker
                     active_model = fallback_model
+            elif response.status_code in (429, 500, 502, 504):
+                time.sleep(0.35)
+                with httpx.Client(timeout=self.timeout) as client:
+                    response = client.post(self.ENDPOINT, headers=headers, json=payload)
 
             if response.status_code != 200:
-                raise RuntimeError(
-                    f"Sarvam TTS API error ({response.status_code}): {response.text}"
-                )
+                category = classify_sarvam_http_error(response.status_code, response.text)
+                if response.status_code in (401, 403):
+                    msg = f"Sarvam authentication failed (HTTP {response.status_code})."
+                elif response.status_code == 402 or category == "permission_or_subscription_issue":
+                    msg = f"Sarvam subscription or quota issue (HTTP {response.status_code})."
+                elif response.status_code == 429:
+                    msg = "Sarvam TTS rate limit exceeded (HTTP 429)."
+                else:
+                    msg = f"Sarvam TTS service error (HTTP {response.status_code})."
+                raise SarvamTTSProviderError(msg, category=category, status_code=response.status_code)
 
-            data = response.json()
-            audios = data.get("audios", [])
+            try:
+                data = response.json()
+            except Exception as json_err:
+                raise SarvamTTSProviderError(
+                    "Sarvam TTS returned malformed JSON.",
+                    category="malformed_response",
+                ) from json_err
+
+            audios = data.get("audios", []) if isinstance(data, dict) else []
             if not audios or not audios[0]:
-                raise RuntimeError("Sarvam TTS API returned an empty audio list.")
+                raise SarvamTTSProviderError(
+                    "Sarvam TTS API returned an empty audio list.",
+                    category="empty_audio",
+                )
 
             audio_bytes = base64.b64decode(audios[0])
             if len(audio_bytes) < 44:
-                raise RuntimeError("Sarvam TTS returned corrupt audio bytes.")
+                raise SarvamTTSProviderError(
+                    "Sarvam TTS returned corrupt or empty audio bytes.",
+                    category="empty_audio",
+                )
 
             uid = uuid.uuid4().hex
             wav_out = self.temp_dir / f"tts_{uid}.wav"
@@ -253,9 +337,20 @@ class SarvamTTSProvider(BaseTTSProvider):
                     "expressive_synthesis": True,
                 }
             )
-        except Exception as e:
-            logger.error(f"[SarvamTTSProvider] Synthesis failed: {e}")
+        except SarvamTTSProviderError:
             raise
+        except (httpx.TimeoutException, httpx.ConnectError, httpx.NetworkError) as net_err:
+            logger.error(f"[SarvamTTSProvider] Network error: {type(net_err).__name__}")
+            raise SarvamTTSProviderError(
+                f"Sarvam TTS network/timeout error ({type(net_err).__name__}).",
+                category="network_failure",
+            ) from net_err
+        except Exception as e:
+            logger.error(f"[SarvamTTSProvider] Synthesis failed: {type(e).__name__}")
+            raise SarvamTTSProviderError(
+                f"Sarvam TTS synthesis failed ({type(e).__name__}).",
+                category="provider_service_failure",
+            ) from e
 
     def get_health(self) -> ModelHealthStatus:
         has_key = bool(self.api_key)

@@ -1,11 +1,57 @@
 import os
 from pathlib import Path
-from typing import Literal, List, Set
+from typing import Literal, List, Set, Tuple, Dict, Any
 import torch
-from dotenv import load_dotenv
+from dotenv import load_dotenv, dotenv_values
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
-load_dotenv(BASE_DIR / ".env")
+ENV_FILE_PATH = BASE_DIR / ".env"
+
+
+def _normalize_secret_value(raw: str) -> str:
+    """Trim surrounding whitespace and matching surrounding quotes from env values."""
+    val = (raw or "").strip()
+    if len(val) >= 2 and ((val[0] == '"' and val[-1] == '"') or (val[0] == "'" and val[-1] == "'")):
+        val = val[1:-1].strip()
+    return val
+
+
+def resolve_sarvam_api_key() -> Tuple[str, str]:
+    """
+    Resolve SARVAM_API_KEY using documented precedence:
+      1. Process/shell environment variable (if non-empty after normalization)
+      2. Project-root .env file (BASE_DIR / '.env')
+    Returns (normalized_key, source_label) without mutating shell env vars.
+    """
+    shell_raw = os.environ.get("SARVAM_API_KEY")
+    if shell_raw is not None:
+        normalized_shell = _normalize_secret_value(shell_raw)
+        if normalized_shell:
+            return normalized_shell, "environment"
+
+    if ENV_FILE_PATH.is_file():
+        env_map = dotenv_values(ENV_FILE_PATH)
+        file_raw = env_map.get("SARVAM_API_KEY")
+        if file_raw is not None:
+            normalized_file = _normalize_secret_value(str(file_raw))
+            if normalized_file:
+                return normalized_file, ".env"
+
+    return "", "missing"
+
+
+def get_sarvam_key_diagnostics() -> Dict[str, Any]:
+    """Return safe, non-secret metadata about SARVAM_API_KEY configuration."""
+    key, source = resolve_sarvam_api_key()
+    return {
+        "configured": bool(key),
+        "empty_after_normalization": not bool(key),
+        "source": source,
+        "env_file_exists": ENV_FILE_PATH.is_file(),
+    }
+
+
+load_dotenv(ENV_FILE_PATH, override=False)
 
 DOCS_DIR = BASE_DIR / "docs"
 TEMP_STORAGE_DIR = BASE_DIR / os.getenv("TEMP_STORAGE_DIR", "temp_storage")
@@ -43,8 +89,8 @@ SER_RAVDESS_MODEL_ID: str = os.getenv("SER_RAVDESS_MODEL_ID", "ehcalabres/wav2ve
 NMT_BACKEND: str = os.getenv("NMT_BACKEND", "sarvam")
 
 # Sarvam AI API key — required when NMT_BACKEND=sarvam.
-# Set via SARVAM_API_KEY in .env. Never hardcode or expose in frontend JS.
-SARVAM_API_KEY: str = os.getenv("SARVAM_API_KEY", "")
+# Resolved authoritatively from shell env > project-root .env. Never print or log.
+SARVAM_API_KEY, SARVAM_API_KEY_SOURCE = resolve_sarvam_api_key()
 
 # Local MarianMT model identifiers (used only when NMT_BACKEND=local)
 NMT_HI_TO_EN_MODEL: str = os.getenv("NMT_HI_TO_EN_MODEL", "Helsinki-NLP/opus-mt-hi-en")

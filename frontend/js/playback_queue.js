@@ -13,24 +13,74 @@
 export class ProgressivePlaybackQueue {
   constructor(options = {}) {
     this.maxQueueSize = options.maxQueueSize || 10;
+    this.stallTimeoutMs = options.stallTimeoutMs || 15000;
     this.onStatusChange = options.onStatusChange || null;
+    this.onPlaybackStart = options.onPlaybackStart || null;
+    this.onPlaybackComplete = options.onPlaybackComplete || null;
+    this.onAutoplayBlocked = options.onAutoplayBlocked || null;
+    this.onPlaybackError = options.onPlaybackError || null;
     this.autoPlay = options.autoPlay !== undefined ? options.autoPlay : true;
 
-    this.queue = [];             // Array of { segmentId, blobUrl, audioEl, base64 }
+    this.queue = [];             // Array of { segmentId, generationId, blobUrl, enqueuedAt }
     this.currentPlaying = null;  // Currently playing segment item
+    this.currentAudio = null;    // Active HTMLAudioElement for instant interruption
+    this.stallTimer = null;
     this.isPlaying = false;
     this.expectedNextSegmentId = 1;
     this.stashedOutOfOrder = new Map(); // Stashes future segments if arrived early
+    this.sessionId = null;
+    this.generationId = 0;
+    this.seenSegments = new Set(); // Deduplicates audio_ready + translation_chunk
+  }
+
+  setSession(sessionId, generationId = null, resetSequence = false) {
+    const sessionChanged = sessionId && this.sessionId && sessionId !== this.sessionId;
+    this.sessionId = sessionId || null;
+    if (generationId !== null && generationId !== undefined) {
+      this.generationId = Number(generationId);
+    }
+    if (resetSequence || sessionChanged) {
+      this.expectedNextSegmentId = 1;
+      this.seenSegments.clear();
+      this.stashedOutOfOrder.clear();
+    }
+  }
+
+  bumpGeneration(newGenerationId = null) {
+    this.generationId = (newGenerationId !== null && newGenerationId !== undefined)
+      ? Number(newGenerationId)
+      : this.generationId + 1;
   }
 
   setAutoPlay(enabled) {
     this.autoPlay = Boolean(enabled);
   }
 
-  enqueueSegment(segmentId, audioBlobOrBase64, isBase64 = true) {
+  enqueueSegment(segmentId, audioBlobOrBase64, isBase64 = true, meta = {}) {
     if (!this.autoPlay) {
       console.log(`[PlaybackQueue] Auto-play is disabled. Segment #${segmentId} stashed for manual replay.`);
-      return;
+      return false;
+    }
+
+    // Reject stale audio from a previous session or cancelled generation
+    if (meta.sessionId && this.sessionId && meta.sessionId !== this.sessionId) {
+      console.warn(`[PlaybackQueue] Dropped stale segment #${segmentId} from old session ${meta.sessionId}.`);
+      return false;
+    }
+    if (meta.generationId !== undefined && meta.generationId !== null && Number(meta.generationId) !== this.generationId) {
+      console.warn(`[PlaybackQueue] Dropped cancelled segment #${segmentId} (gen ${meta.generationId} != ${this.generationId}).`);
+      return false;
+    }
+
+    const numericSegId = Number(segmentId) || this.expectedNextSegmentId;
+    const dedupKey = `${this.generationId}:${numericSegId}`;
+    if (this.seenSegments.has(dedupKey)) {
+      return false;
+    }
+    this.seenSegments.add(dedupKey);
+    if (this.seenSegments.size > 200) {
+      const oldestKey = this.seenSegments.values().next().value;
+      this.seenSegments.delete(oldestKey);
     }
 
     // Convert to Blob URL
@@ -44,10 +94,11 @@ export class ProgressivePlaybackQueue {
       blobUrl = audioBlobOrBase64;
     }
 
-    if (!blobUrl) return;
+    if (!blobUrl) return false;
 
     const item = {
-      segmentId: Number(segmentId) || this.expectedNextSegmentId,
+      segmentId: numericSegId,
+      generationId: this.generationId,
       blobUrl: blobUrl,
       enqueuedAt: Date.now()
     };
@@ -56,7 +107,7 @@ export class ProgressivePlaybackQueue {
     if (item.segmentId > this.expectedNextSegmentId) {
       console.warn(`[PlaybackQueue] Segment #${item.segmentId} arrived early (expected #${this.expectedNextSegmentId}). Stashing.`);
       this.stashedOutOfOrder.set(item.segmentId, item);
-      return;
+      return true;
     }
 
     this._pushToQueue(item);
@@ -65,6 +116,19 @@ export class ProgressivePlaybackQueue {
     // Trigger playback loop if idle
     if (!this.isPlaying) {
       this._playNext();
+    }
+    return true;
+  }
+
+  skipSegment(segmentId) {
+    const numId = Number(segmentId);
+    if (!numId) return;
+    if (numId === this.expectedNextSegmentId) {
+      this.expectedNextSegmentId += 1;
+      this._drainStashed();
+      if (!this.isPlaying && this.queue.length > 0) {
+        this._playNext();
+      }
     }
   }
 
@@ -93,29 +157,74 @@ export class ProgressivePlaybackQueue {
 
   _playNext() {
     if (this.queue.length === 0) {
+      const wasPlaying = this.isPlaying;
       this.isPlaying = false;
       this.currentPlaying = null;
       this._notify();
+      if (wasPlaying && this.onPlaybackComplete) {
+        this.onPlaybackComplete();
+      }
       return;
     }
 
+    const wasIdle = !this.isPlaying;
     this.isPlaying = true;
     const item = this.queue.shift();
     this.currentPlaying = item;
     this._notify();
+    if (wasIdle && this.onPlaybackStart) {
+      this.onPlaybackStart({ segmentId: item.segmentId, generationId: item.generationId });
+    }
 
     const audio = new Audio();
     audio.src = item.blobUrl;
     audio.preload = 'auto';
+    this.currentAudio = audio;
+    const itemGen = item.generationId;
+    let settled = false;
 
     const finalizeAndAdvance = () => {
+      if (settled) return;
+      settled = true;
+      if (this.stallTimer) {
+        clearTimeout(this.stallTimer);
+        this.stallTimer = null;
+      }
+      if (this.currentAudio === audio) {
+        this.currentAudio = null;
+      }
       // Clean up temporary blob URL to prevent memory leaks
       if (item.blobUrl && item.blobUrl.startsWith('blob:')) {
         URL.revokeObjectURL(item.blobUrl);
       }
       audio.onended = null;
       audio.onerror = null;
+      if (itemGen !== this.generationId) {
+        this.isPlaying = false;
+        this.currentPlaying = null;
+        this._notify();
+        return;
+      }
       this._playNext();
+    };
+
+    // Watchdog prevents queue freeze if browser fails to fire onended (Cicada waitPlayed pattern)
+    this.stallTimer = setTimeout(() => {
+      console.warn(`[PlaybackQueue] Playback watchdog triggered for segment #${item.segmentId}.`);
+      try { audio.pause(); } catch (_) {}
+      finalizeAndAdvance();
+    }, this.stallTimeoutMs);
+
+    audio.onloadedmetadata = () => {
+      if (Number.isFinite(audio.duration) && audio.duration > 0) {
+        if (this.stallTimer) clearTimeout(this.stallTimer);
+        const boundedMs = Math.max(3000, Math.round((audio.duration + 3.0) * 1000));
+        this.stallTimer = setTimeout(() => {
+          console.warn(`[PlaybackQueue] Playback duration watchdog triggered for segment #${item.segmentId}.`);
+          try { audio.pause(); } catch (_) {}
+          finalizeAndAdvance();
+        }, boundedMs);
+      }
     };
 
     audio.onended = () => {
@@ -124,18 +233,38 @@ export class ProgressivePlaybackQueue {
 
     audio.onerror = (e) => {
       console.error(`[PlaybackQueue] Playback failed for segment #${item.segmentId}:`, e);
+      if (this.onPlaybackError) {
+        this.onPlaybackError({ segmentId: item.segmentId, event: e });
+      }
       finalizeAndAdvance();
     };
 
     audio.play().catch((playErr) => {
       console.warn(`[PlaybackQueue] Browser autoplay policy prevented playback for segment #${item.segmentId}:`, playErr);
+      if (this.onAutoplayBlocked) {
+        this.onAutoplayBlocked({ segmentId: item.segmentId, error: playErr });
+      }
       finalizeAndAdvance();
     });
   }
 
-  stopAndClear() {
+  stopAndClear(options = {}) {
+    const preserveSequence = Boolean(options && options.preserveSequence);
     this.isPlaying = false;
     this.currentPlaying = null;
+    if (this.stallTimer) {
+      clearTimeout(this.stallTimer);
+      this.stallTimer = null;
+    }
+    if (this.currentAudio) {
+      try {
+        this.currentAudio.pause();
+        this.currentAudio.onended = null;
+        this.currentAudio.onerror = null;
+        this.currentAudio.src = '';
+      } catch (_) {}
+      this.currentAudio = null;
+    }
 
     // Revoke all pending queue URLs
     while (this.queue.length > 0) {
@@ -152,7 +281,10 @@ export class ProgressivePlaybackQueue {
       }
     }
     this.stashedOutOfOrder.clear();
-    this.expectedNextSegmentId = 1;
+    if (!preserveSequence) {
+      this.seenSegments.clear();
+      this.expectedNextSegmentId = 1;
+    }
     this._notify();
   }
 

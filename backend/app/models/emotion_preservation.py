@@ -5,6 +5,7 @@ Plans prosodic modulations (pitch, tempo/rate, volume) and expressive persona ma
 for synthesized speech conditioned on IEMOCAP 4-class SER outputs with confidence gating.
 """
 
+from dataclasses import replace
 from typing import Dict, Any, Optional
 import numpy as np
 
@@ -305,3 +306,88 @@ class LatentDepthEmotionPreserver(BaseEmotionPreserver):
                 "reason": "YourTTS lacks Hindi Devanagari phonology and multilingual vocabulary out of the box."
             }
         }
+
+
+PROVIDER_SAFE_LIMITS: Dict[str, Dict[str, Any]] = {
+    "sarvam": {
+        "pitch": (0.66, 1.34),   # maps to Sarvam [-0.5, 0.5] additive offset
+        "rate": (0.50, 2.00),
+        "volume": (0.50, 2.00),
+        "supports_pause_control": False,
+    },
+    "edge_tts": {
+        "pitch": (0.50, 1.50),
+        "rate": (0.50, 2.00),
+        "volume": (0.50, 2.00),
+        "supports_pause_control": False,
+    },
+    "macos_native": {
+        "pitch": (0.70, 1.40),
+        "rate": (0.57, 1.71),    # 100-300 WPM around 175 base WPM
+        "volume": (0.50, 2.00),
+        "supports_pause_control": False,
+    },
+}
+
+
+def apply_voice_tuning(
+    plan: EmotionPreservationPlan,
+    tuning: Optional[Any],
+    provider_name: Optional[str] = None,
+) -> EmotionPreservationPlan:
+    """
+    Composes user voice & accent tuning on top of an existing EmotionPreservationPlan
+    without mutating the original plan or altering the detected emotion.
+
+    - Scales emotion prosody deltas by `tuning.expressiveness` in [0.0, 1.0].
+    - Composes `tuning.pitch_offset` and `tuning.speed_multiplier`.
+    - Clamps final values to provider-specific safe limits.
+    """
+    if tuning is None:
+        return plan
+
+    expr = float(np.clip(getattr(tuning, "expressiveness", 1.0), 0.0, 1.0))
+    pitch_offset = float(getattr(tuning, "pitch_offset", 0.0))
+    speed_mult = float(getattr(tuning, "speed_multiplier", 1.0))
+    pause_scale = float(getattr(tuning, "pause_scale", 1.0))
+
+    # Scale emotion-conditioned deltas around neutral baseline (1.0)
+    scaled_pitch = 1.0 + (plan.pitch_multiplier - 1.0) * expr
+    scaled_rate = 1.0 + (plan.rate_multiplier - 1.0) * expr
+    scaled_vol = 1.0 + (plan.volume_multiplier - 1.0) * expr
+
+    # Compose user pitch and speed adjustments
+    composed_pitch = scaled_pitch + pitch_offset
+    composed_rate = scaled_rate * speed_mult
+
+    # Clamp to provider-specific safe bounds
+    prov_key = (provider_name or "").strip().lower()
+    limits = PROVIDER_SAFE_LIMITS.get(
+        prov_key,
+        {"pitch": (0.66, 1.34), "rate": (0.50, 2.00), "volume": (0.50, 2.00), "supports_pause_control": False},
+    )
+    final_pitch = round(float(np.clip(composed_pitch, limits["pitch"][0], limits["pitch"][1])), 3)
+    final_rate = round(float(np.clip(composed_rate, limits["rate"][0], limits["rate"][1])), 3)
+    final_vol = round(float(np.clip(scaled_vol, limits["volume"][0], limits["volume"][1])), 3)
+
+    pause_applied = bool(limits.get("supports_pause_control", False) and abs(pause_scale - 1.0) > 1e-3)
+
+    new_details = dict(plan.details) if plan.details else {}
+    new_details["voice_tuning"] = {
+        "expressiveness": expr,
+        "pitch_offset": pitch_offset,
+        "speed_multiplier": speed_mult,
+        "pause_scale": pause_scale,
+        "pause_applied": pause_applied,
+        "provider_clamped": prov_key or "default",
+        "accent": getattr(tuning, "accent", None),
+        "requested_voice_id": getattr(tuning, "voice_id", None),
+    }
+
+    return replace(
+        plan,
+        pitch_multiplier=final_pitch,
+        rate_multiplier=final_rate,
+        volume_multiplier=final_vol,
+        details=new_details,
+    )

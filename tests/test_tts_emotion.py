@@ -212,8 +212,14 @@ class TestEmotionPreservingTTSCascade(unittest.TestCase):
         # Mock sarvam failure
         tts.sarvam_provider.synthesize = MagicMock(side_effect=RuntimeError("Sarvam 503 Outage"))
 
-        # Mock edge success
-        dummy_wav_bytes = b"RIFF" + b"\x00" * 36 + b"data" + b"\x00" * 200
+        # Mock edge success with a valid WAV payload
+        import io
+        import numpy as np
+        import soundfile as sf
+
+        buf = io.BytesIO()
+        sf.write(buf, np.zeros(1600, dtype=np.int16), 16000, format="WAV", subtype="PCM_16")
+        dummy_wav_bytes = buf.getvalue()
         mock_edge_res = TTSResult(
             audio_bytes=dummy_wav_bytes,
             audio_format="wav",

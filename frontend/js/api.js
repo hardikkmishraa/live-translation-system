@@ -28,7 +28,7 @@ export class ApiClient {
     }
   }
 
-  async translateAudioFile(file, sourceLang = null, targetLang = null, synthesizeSpeech = true) {
+  async translateAudioFile(file, sourceLang = null, targetLang = null, synthesizeSpeech = true, voiceConfig = null) {
     if (!file) {
       throw new Error('No audio file provided.');
     }
@@ -47,6 +47,9 @@ export class ApiClient {
       formData.append('target_lang', targetLang);
     }
     formData.append('synthesize_speech', synthesizeSpeech.toString());
+    if (voiceConfig) {
+      formData.append('voice_config_json', JSON.stringify(voiceConfig));
+    }
 
     const res = await fetch(`${this.baseUrl}/api/translate-audio`, {
       method: 'POST',
@@ -60,21 +63,26 @@ export class ApiClient {
     return data;
   }
 
-  async translateText(text, sourceLang = 'en', targetLang = 'hi', emotion = 'neutral', synthesizeSpeech = true) {
+  async translateText(text, sourceLang = 'en', targetLang = 'hi', emotion = 'neutral', synthesizeSpeech = true, voiceConfig = null) {
     if (!text || !text.trim()) {
       throw new Error('Please enter text to translate.');
+    }
+
+    const payload = {
+      text: text.trim(),
+      source_lang: sourceLang,
+      target_lang: targetLang,
+      emotion: emotion,
+      synthesize_speech: synthesizeSpeech
+    };
+    if (voiceConfig) {
+      payload.voice_config = voiceConfig;
     }
 
     const res = await fetch(`${this.baseUrl}/api/text-translate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        text: text.trim(),
-        source_lang: sourceLang,
-        target_lang: targetLang,
-        emotion: emotion,
-        synthesize_speech: synthesizeSpeech
-      })
+      body: JSON.stringify(payload)
     });
 
     const data = await res.json().catch(() => ({}));
@@ -82,6 +90,19 @@ export class ApiClient {
       throw new Error(data.detail || `Text translation failed with HTTP ${res.status}`);
     }
     return data;
+  }
+
+  async getVoiceCapabilities() {
+    const res = await fetch(`${this.baseUrl}/api/v1/voices/capabilities`);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.detail || `Failed to fetch voice capabilities: HTTP ${res.status}`);
+    }
+    return data;
+  }
+
+  async previewVoice(text, language = 'en', voiceConfig = null) {
+    return this.translateText(text, language, language, 'neutral', true, voiceConfig);
   }
 
   async getResearchOverview() {

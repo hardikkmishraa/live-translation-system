@@ -36,9 +36,39 @@ class WhisperASRModel(BaseASRModel):
         "you", "thank you", "thanks", "thank you for watching", "thanks for watching",
         "thank you very much", "thank you so much", "bye", "goodbye",
         "subtitles by", "amara.org", "subscribe", "please subscribe", "like and subscribe",
+        "you can also check out this app on your facebook page",
+        "check out this app on your facebook page",
+        "check out our facebook page",
+        "follow us on facebook",
+        "subscribe to my channel",
+        "thanks for listening",
         "धन्यवाद", "धन्यवाद आपका", "आपका धन्यवाद", "देखने के लिए धन्यवाद",
         "बहुत बहुत धन्यवाद", "अलविदा"
     }
+
+    HALLUCINATION_PHRASES = (
+        "check out this app on your facebook page",
+        "thank you for watching",
+        "thanks for watching",
+        "subtitles by amara.org",
+    )
+
+    @staticmethod
+    def _is_repetitive_hallucination(text: str) -> bool:
+        """Detect degenerate 3+ word n-gram loops emitted by Whisper on noise/silence."""
+        words = re.findall(r"\w+", (text or "").lower())
+        if len(words) < 9:
+            return False
+        for n in (3, 4, 5):
+            if len(words) < n * 3:
+                continue
+            counts: Dict[tuple, int] = {}
+            for i in range(len(words) - n + 1):
+                gram = tuple(words[i:i + n])
+                counts[gram] = counts.get(gram, 0) + 1
+                if counts[gram] >= 3:
+                    return True
+        return False
 
     def __init__(self, model_id: str = ASR_MODEL_ID, device: Optional[str] = None):
         self.model_id = model_id
@@ -211,7 +241,10 @@ class WhisperASRModel(BaseASRModel):
         else:
             detected_lang = self.detect_language(trimmed_audio, sample_rate=sample_rate)
 
-        generate_kwargs = {"task": "transcribe", "language": detected_lang}
+        generate_kwargs = {
+            "task": "transcribe",
+            "language": detected_lang,
+        }
 
         try:
             result = self.pipeline(
@@ -234,13 +267,21 @@ class WhisperASRModel(BaseASRModel):
                 else:
                     raw_text = ""
 
-            # Check standalone hallucinations (e.g. "Thank you", "धन्यवाद आपका")
+            # Check standalone hallucinations (e.g. "Thank you", "You can also check out this app on your Facebook page")
             if raw_text:
                 norm_text = re.sub(r"[^\w\s]", "", raw_text.lower()).strip()
                 if norm_text in self.STANDALONE_HALLUCINATIONS:
-                    # Filter if acoustic energy or duration indicates noise hallucination rather than genuine speech
-                    if trimmed_rms < 0.022 or trimmed_dur < 0.45 or max_amp < 0.07:
+                    # Known Whisper noise hallucinations: drop when acoustic energy or duration is weak,
+                    # or always drop multi-word social-media outro hallucinations.
+                    if len(norm_text.split()) >= 6 or trimmed_rms < 0.025 or trimmed_dur < 0.45 or max_amp < 0.07:
+                        logger.info(f"[WhisperASR] Filtered standalone hallucination: '{raw_text}' (rms={trimmed_rms:.4f})")
                         raw_text = ""
+                elif any(phrase in norm_text for phrase in self.HALLUCINATION_PHRASES) and trimmed_rms < 0.03:
+                    logger.info(f"[WhisperASR] Filtered hallucination phrase: '{raw_text}' (rms={trimmed_rms:.4f})")
+                    raw_text = ""
+                elif self._is_repetitive_hallucination(raw_text):
+                    logger.info(f"[WhisperASR] Filtered repetitive Whisper loop: '{raw_text[:80]}'")
+                    raw_text = ""
 
             # Final language verification: if text has Devanagari characters, enforce Hindi
             if self._has_devanagari(raw_text):

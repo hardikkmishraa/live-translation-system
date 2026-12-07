@@ -1,120 +1,138 @@
 {
-  "total_requests": 54,
-  "successful_requests": 53,
-  "failed_requests": 1,
+  "total_requests": 207,
+  "successful_requests": 115,
+  "failed_requests": 92,
   "direction_counts": {
-    "hi_to_en": 27,
-    "en_to_hi": 27,
+    "hi_to_en": 90,
+    "en_to_hi": 117,
     "auto": 0
   },
   "latency_sums": {
-    "asr_ms": 50925.96000000001,
-    "ser_ms": 12365.629999999997,
-    "nmt_ms": 153488.87999999998,
-    "tts_ms": 45195.99999999999,
-    "total_ms": 365421.24187595793
+    "asr_ms": 298487.41000000003,
+    "ser_ms": 76227.41000000002,
+    "nmt_ms": 846023.5199999998,
+    "tts_ms": 74996.33999999997,
+    "total_ms": 1523212.4892125812
   },
   "latency_counts": {
-    "asr_ms": 54,
-    "ser_ms": 44,
-    "nmt_ms": 54,
-    "tts_ms": 33,
-    "total_ms": 54
+    "asr_ms": 207,
+    "ser_ms": 195,
+    "nmt_ms": 206,
+    "tts_ms": 80,
+    "total_ms": 207
   },
   "recent_requests": [
     {
-      "request_id": "f186d94aa5ce471d9ef5d7f102a2b2d0",
-      "timestamp": 1794746805.692,
+      "request_id": "1c42b8d16c2e41c588f252712deec0c8",
+      "timestamp": 1796653631.79,
       "direction": "hi_to_en",
       "source_lang": "hi",
       "target_lang": "en",
-      "success": true,
+      "success": false,
+      "detected_emotion": "surprise",
+      "tts_engine": "sarvam",
+      "latencies": {
+        "asr_ms": 9397.2,
+        "ser_ms": 588.6,
+        "nmt_ms": 1766.1,
+        "tts_ms": 0.0,
+        "total_ms": 11969.1
+      },
+      "error": "Translation failed: Sarvam translation failed after 3 attempts: Sarvam API returned HTTP 402: {\"error\":{\"message\":\"No credits available.\",\"code\":\"insufficient_quota_error\",\"request_id\":\"20261207_9030f2f0-93d3-464b-9969-47fea075e7a6\"}}"
+    },
+    {
+      "request_id": "67d8da11cdc94de7b7c5d6a11e0f490f",
+      "timestamp": 1796653653.089,
+      "direction": "hi_to_en",
+      "source_lang": "hi",
+      "target_lang": "en",
+      "success": false,
+      "detected_emotion": "sad",
+      "tts_engine": "sarvam",
+      "latencies": {
+        "asr_ms": 8095.5,
+        "ser_ms": 190.3,
+        "nmt_ms": 1695.4,
+        "tts_ms": 0.0,
+        "total_ms": 10004.2
+      },
+      "error": "Translation failed: Sarvam translation failed after 3 attempts: Sarvam API returned HTTP 402: {\"error\":{\"message\":\"No credits available.\",\"code\":\"insufficient_quota_error\",\"request_id\":\"20261207_8a2aad00-495f-434d-aac9-500856afac7b\"}}"
+    },
+    {
+      "request_id": "42aa14c7d48548dd90e38c2dd11f1cf0",
+      "timestamp": 1796653677.955,
+      "direction": "hi_to_en",
+      "source_lang": "hi",
+      "target_lang": "en",
+      "success": false,
       "detected_emotion": "angry",
       "tts_engine": "sarvam",
       "latencies": {
-        "asr_ms": 316.4,
-        "ser_ms": 273.2,
-        "nmt_ms": 643.2,
-        "tts_ms": 671.4,
-        "total_ms": 1984.0
-      },
-      "error": null
-    },
-    {
-      "request_id": "15e768d8381a4a56819c3099f86a1eba",
-      "timestamp": 1794746813.739,
-      "direction": "hi_to_en",
-      "source_lang": "hi",
-      "target_lang": "en",
-      "success": true,
-      "detected_emotion": "sad",
-      "tts_engine": "sarvam",
-      "latencies": {
-        "asr_ms": 246.9,
-        "ser_ms": 245.4,
-        "nmt_ms": 659.8,
-        "tts_ms": 530.4,
-        "total_ms": 1720.2
-      },
-      "error": null
-    },
-    {
-      "request_id": "a58827aa2013494483aec59225787b11",
-      "timestamp": 1794746828.701,
-      "direction": "hi_to_en",
-      "source_lang": "hi",
-      "target_lang": "en",
-      "success": true,
-      "detected_emotion": "happy",
-      "tts_engine": "sarvam",
-      "latencies": {
-        "asr_ms": 280.3,
-        "ser_ms": 200.8,
-        "nmt_ms": 689.5,
-        "tts_ms": 540.5,
-        "total_ms": 1734.2
-      },
-      "error": null
-    },
-    {
-      "request_id": "3f64e4ca7b4945eb9c8d9501e258ea1f",
-      "timestamp": 1794747766.64,
-      "direction": "hi_to_en",
-      "source_lang": "hi",
-      "target_lang": "en",
-      "success": true,
-      "detected_emotion": "sad",
-      "tts_engine": "sarvam",
-      "latencies": {
-        "asr_ms": 10934.8,
-        "ser_ms": 947.8,
-        "nmt_ms": 8861.6,
-        "tts_ms": 3843.6,
-        "total_ms": 34878.0
-      },
-      "error": null
-    },
-    {
-      "request_id": "9f6e1d0bfd5641d08171120a23fa832d",
-      "timestamp": 1794761464.56,
-      "direction": "hi_to_en",
-      "source_lang": "hi",
-      "target_lang": "en",
-      "success": true,
-      "detected_emotion": "sad",
-      "tts_engine": "sarvam",
-      "latencies": {
-        "asr_ms": 45.0,
-        "ser_ms": 183.4,
-        "nmt_ms": 60.0,
+        "asr_ms": 8399.8,
+        "ser_ms": 425.9,
+        "nmt_ms": 0.0,
         "tts_ms": 0.0,
-        "total_ms": 5874.7
+        "total_ms": 8849.1
       },
-      "error": null
+      "error": "Translation failed: Translation request failed"
     },
     {
-      "request_id": "de545e4ee2844858bcb740bf3e737588",
-      "timestamp": 1794761514.058,
+      "request_id": "c33ca712d6e64f48a5140bc7b287f5ab",
+      "timestamp": 1796653750.324,
+      "direction": "hi_to_en",
+      "source_lang": "hi",
+      "target_lang": "en",
+      "success": false,
+      "detected_emotion": "sad",
+      "tts_engine": "sarvam",
+      "latencies": {
+        "asr_ms": 8493.6,
+        "ser_ms": 204.3,
+        "nmt_ms": 6857.5,
+        "tts_ms": 0.0,
+        "total_ms": 15564.1
+      },
+      "error": "Translation failed: Sarvam translation failed after 3 attempts: Sarvam API returned HTTP 402: {\"error\":{\"message\":\"No credits available.\",\"code\":\"insufficient_quota_error\",\"request_id\":\"20261207_76f76255-dad1-433e-939b-8766d566637f\"}}"
+    },
+    {
+      "request_id": "38078a823969474e9d0c0cc78b300a1d",
+      "timestamp": 1796653752.723,
+      "direction": "hi_to_en",
+      "source_lang": "hi",
+      "target_lang": "en",
+      "success": false,
+      "detected_emotion": "fear",
+      "tts_engine": "sarvam",
+      "latencies": {
+        "asr_ms": 297.3,
+        "ser_ms": 233.8,
+        "nmt_ms": 1762.7,
+        "tts_ms": 0.0,
+        "total_ms": 2356.9
+      },
+      "error": "Translation failed: Sarvam translation failed after 3 attempts: Sarvam API returned HTTP 402: {\"error\":{\"message\":\"No credits available.\",\"code\":\"insufficient_quota_error\",\"request_id\":\"20261207_0135f9a6-f31e-40ec-ae9c-8e4f606976d3\"}}"
+    },
+    {
+      "request_id": "c980e158b9494acfb452d6bf38aaa38d",
+      "timestamp": 1796653763.668,
+      "direction": "hi_to_en",
+      "source_lang": "hi",
+      "target_lang": "en",
+      "success": false,
+      "detected_emotion": "angry",
+      "tts_engine": "sarvam",
+      "latencies": {
+        "asr_ms": 199.7,
+        "ser_ms": 201.5,
+        "nmt_ms": 1740.5,
+        "tts_ms": 0.0,
+        "total_ms": 2160.1
+      },
+      "error": "Translation failed: Sarvam translation failed after 3 attempts: Sarvam API returned HTTP 402: {\"error\":{\"message\":\"No credits available.\",\"code\":\"insufficient_quota_error\",\"request_id\":\"20261207_3efc6ba5-3f29-4a3e-890b-bfffd7f0f0f5\"}}"
+    },
+    {
+      "request_id": "f1313dab8623479bb5b28cd146c4a100",
+      "timestamp": 1796660516.099,
       "direction": "hi_to_en",
       "source_lang": "hi",
       "target_lang": "en",
@@ -123,16 +141,16 @@
       "tts_engine": "sarvam",
       "latencies": {
         "asr_ms": 45.0,
-        "ser_ms": 185.7,
+        "ser_ms": 991.4,
         "nmt_ms": 60.0,
         "tts_ms": 0.0,
-        "total_ms": 5588.6
+        "total_ms": 1024.0
       },
       "error": null
     },
     {
-      "request_id": "414ecb29c1734643bc21228cf0777e29",
-      "timestamp": 1794761522.706,
+      "request_id": "23356cdbf15b4296a422beaf69ffbdda",
+      "timestamp": 1796660516.49,
       "direction": "en_to_hi",
       "source_lang": "en",
       "target_lang": "hi",
@@ -141,88 +159,16 @@
       "tts_engine": "sarvam",
       "latencies": {
         "asr_ms": 45.0,
-        "ser_ms": 194.9,
+        "ser_ms": 326.8,
         "nmt_ms": 60.0,
         "tts_ms": 0.0,
-        "total_ms": 4448.2
+        "total_ms": 382.5
       },
       "error": null
     },
     {
-      "request_id": "88a1417304c6452b99f0bd05858c22ce",
-      "timestamp": 1794761552.083,
-      "direction": "en_to_hi",
-      "source_lang": "en",
-      "target_lang": "hi",
-      "success": true,
-      "detected_emotion": "unavailable",
-      "tts_engine": "sarvam",
-      "latencies": {
-        "asr_ms": 120.0,
-        "ser_ms": 0.0,
-        "nmt_ms": 250.0,
-        "tts_ms": 0.0,
-        "total_ms": 17.0
-      },
-      "error": null
-    },
-    {
-      "request_id": "9dd4075a65cc4e9cacf6da3f988932f1",
-      "timestamp": 1794761581.771,
-      "direction": "en_to_hi",
-      "source_lang": "en",
-      "target_lang": "hi",
-      "success": true,
-      "detected_emotion": "happy",
-      "tts_engine": "sarvam",
-      "latencies": {
-        "asr_ms": 972.0,
-        "ser_ms": 187.3,
-        "nmt_ms": 10171.9,
-        "tts_ms": 668.5,
-        "total_ms": 15686.7
-      },
-      "error": null
-    },
-    {
-      "request_id": "eef9497bbd3949668e70bae455f2b3ec",
-      "timestamp": 1794761691.893,
-      "direction": "hi_to_en",
-      "source_lang": "hi",
-      "target_lang": "en",
-      "success": true,
-      "detected_emotion": "happy",
-      "tts_engine": "sarvam",
-      "latencies": {
-        "asr_ms": 9684.0,
-        "ser_ms": 183.6,
-        "nmt_ms": 239.1,
-        "tts_ms": 0.0,
-        "total_ms": 15500.8
-      },
-      "error": null
-    },
-    {
-      "request_id": "c4b5733d140a462cb298c8a7c221b58a",
-      "timestamp": 1794761701.114,
-      "direction": "en_to_hi",
-      "source_lang": "en",
-      "target_lang": "hi",
-      "success": true,
-      "detected_emotion": "happy",
-      "tts_engine": "sarvam",
-      "latencies": {
-        "asr_ms": 248.1,
-        "ser_ms": 189.7,
-        "nmt_ms": 750.9,
-        "tts_ms": 0.0,
-        "total_ms": 5118.5
-      },
-      "error": null
-    },
-    {
-      "request_id": "2d67506a66c84f8fbddb60bcb2b6ce3b",
-      "timestamp": 1794761752.959,
+      "request_id": "dec3580d9ec64c6c9a9388ba44ec2e63",
+      "timestamp": 1796660686.163,
       "direction": "hi_to_en",
       "source_lang": "hi",
       "target_lang": "en",
@@ -231,16 +177,16 @@
       "tts_engine": "sarvam",
       "latencies": {
         "asr_ms": 45.0,
-        "ser_ms": 182.7,
+        "ser_ms": 18621.2,
         "nmt_ms": 60.0,
         "tts_ms": 0.0,
-        "total_ms": 3271.0
+        "total_ms": 18764.4
       },
       "error": null
     },
     {
-      "request_id": "1f5ff59ef5a34423961df426e11ffa6a",
-      "timestamp": 1794761753.155,
+      "request_id": "b4452209418145d48434ad8fb7b4e115",
+      "timestamp": 1796660687.041,
       "direction": "en_to_hi",
       "source_lang": "en",
       "target_lang": "hi",
@@ -249,678 +195,732 @@
       "tts_engine": "sarvam",
       "latencies": {
         "asr_ms": 45.0,
-        "ser_ms": 184.4,
+        "ser_ms": 463.8,
         "nmt_ms": 60.0,
         "tts_ms": 0.0,
-        "total_ms": 195.1
+        "total_ms": 655.3
       },
       "error": null
     },
     {
-      "request_id": "872ae3699500484e8da8234aa499ba36",
-      "timestamp": 1794761772.04,
-      "direction": "en_to_hi",
-      "source_lang": "en",
-      "target_lang": "hi",
-      "success": true,
-      "detected_emotion": "unavailable",
-      "tts_engine": "sarvam",
-      "latencies": {
-        "asr_ms": 120.0,
-        "ser_ms": 0.0,
-        "nmt_ms": 250.0,
-        "tts_ms": 0.0,
-        "total_ms": 13.7
-      },
-      "error": null
-    },
-    {
-      "request_id": "e9516a92c23d44f9a6d29bd96874053d",
-      "timestamp": 1794806811.692,
+      "request_id": "d2344da0d1ae4ba495637c3bd3052d88",
+      "timestamp": 1796661040.08,
       "direction": "hi_to_en",
       "source_lang": "hi",
       "target_lang": "en",
-      "success": true,
-      "detected_emotion": "disgust",
-      "tts_engine": "sarvam",
-      "latencies": {
-        "asr_ms": 182.3,
-        "ser_ms": 201.9,
-        "nmt_ms": 1221.9,
-        "tts_ms": 680.2,
-        "total_ms": 7033.9
-      },
-      "error": null
-    },
-    {
-      "request_id": "e93b65f90368416893bcc7eafb5e221a",
-      "timestamp": 1794806814.005,
-      "direction": "hi_to_en",
-      "source_lang": "hi",
-      "target_lang": "en",
-      "success": true,
-      "detected_emotion": "happy",
-      "tts_engine": "sarvam",
-      "latencies": {
-        "asr_ms": 318.5,
-        "ser_ms": 251.1,
-        "nmt_ms": 649.1,
-        "tts_ms": 742.7,
-        "total_ms": 1982.3
-      },
-      "error": null
-    },
-    {
-      "request_id": "f50768affe7945729f9ca2350d96651f",
-      "timestamp": 1794989965.166,
-      "direction": "en_to_hi",
-      "source_lang": "en",
-      "target_lang": "hi",
       "success": false,
       "detected_emotion": "happy",
       "tts_engine": "sarvam",
       "latencies": {
-        "asr_ms": 942.1,
-        "ser_ms": 198.3,
-        "nmt_ms": 91580.6,
+        "asr_ms": 251.5,
+        "ser_ms": 201.1,
+        "nmt_ms": 1862.5,
         "tts_ms": 0.0,
-        "total_ms": 98291.5
+        "total_ms": 6133.6
+      },
+      "error": "Translation failed: Sarvam translation failed after 3 attempts: Sarvam API returned HTTP 402: {\"error\":{\"message\":\"No credits available.\",\"code\":\"insufficient_quota_error\",\"request_id\":\"20261207_fcdce317-05f2-49b1-b4a7-2e098f702f02\"}}"
+    },
+    {
+      "request_id": "48410087a6a547409f82f1e3524fc041",
+      "timestamp": 1796661334.896,
+      "direction": "hi_to_en",
+      "source_lang": "hi",
+      "target_lang": "en",
+      "success": false,
+      "detected_emotion": "neutral",
+      "tts_engine": "sarvam",
+      "latencies": {
+        "asr_ms": 313.8,
+        "ser_ms": 237.0,
+        "nmt_ms": 1239.1,
+        "tts_ms": 0.0,
+        "total_ms": 6358.3
+      },
+      "error": "Translation failed: Sarvam translation failed (non-retryable): Sarvam API returned HTTP 402: {\"error\":{\"message\":\"No credits available.\",\"code\":\"insufficient_quota_error\",\"request_id\":\"20261207_6b6c8dae-2406-4bc1-b182-23f5a93399a3\"}}"
+    },
+    {
+      "request_id": "6b9dd3e965c34e62998ecf21b438e834",
+      "timestamp": 1796661335.683,
+      "direction": "hi_to_en",
+      "source_lang": "hi",
+      "target_lang": "en",
+      "success": false,
+      "detected_emotion": "surprise",
+      "tts_engine": "sarvam",
+      "latencies": {
+        "asr_ms": 365.1,
+        "ser_ms": 279.8,
+        "nmt_ms": 84.2,
+        "tts_ms": 0.0,
+        "total_ms": 746.6
+      },
+      "error": "Translation failed: Sarvam translation failed (non-retryable): Sarvam API returned HTTP 402: {\"error\":{\"message\":\"No credits available.\",\"code\":\"insufficient_quota_error\",\"request_id\":\"20261207_3b9db8d2-4a9c-497d-b91d-471e0e2bb935\"}}"
+    },
+    {
+      "request_id": "03a4f1df39b24049b01bae5f61363f7c",
+      "timestamp": 1796661336.357,
+      "direction": "hi_to_en",
+      "source_lang": "hi",
+      "target_lang": "en",
+      "success": false,
+      "detected_emotion": "angry",
+      "tts_engine": "sarvam",
+      "latencies": {
+        "asr_ms": 282.0,
+        "ser_ms": 265.1,
+        "nmt_ms": 81.5,
+        "tts_ms": 0.0,
+        "total_ms": 636.3
+      },
+      "error": "Translation failed: Sarvam translation failed (non-retryable): Sarvam API returned HTTP 402: {\"error\":{\"message\":\"No credits available.\",\"code\":\"insufficient_quota_error\",\"request_id\":\"20261207_b45eb53a-d1f1-4338-87ee-99584e794773\"}}"
+    },
+    {
+      "request_id": "51cabecf165945d2800a5f0655a9a5c8",
+      "timestamp": 1796661337.54,
+      "direction": "hi_to_en",
+      "source_lang": "hi",
+      "target_lang": "en",
+      "success": false,
+      "detected_emotion": "angry",
+      "tts_engine": "sarvam",
+      "latencies": {
+        "asr_ms": 285.5,
+        "ser_ms": 279.7,
+        "nmt_ms": 92.2,
+        "tts_ms": 0.0,
+        "total_ms": 681.2
+      },
+      "error": "Translation failed: Sarvam translation failed (non-retryable): Sarvam API returned HTTP 402: {\"error\":{\"message\":\"No credits available.\",\"code\":\"insufficient_quota_error\",\"request_id\":\"20261207_171cfd14-0e66-4b8a-ab9c-cdc0347b693b\"}}"
+    },
+    {
+      "request_id": "6ce44d68fdad47c3a7a3fead5947e51a",
+      "timestamp": 1796661345.289,
+      "direction": "hi_to_en",
+      "source_lang": "hi",
+      "target_lang": "en",
+      "success": false,
+      "detected_emotion": "angry",
+      "tts_engine": "sarvam",
+      "latencies": {
+        "asr_ms": 298.7,
+        "ser_ms": 270.1,
+        "nmt_ms": 77.3,
+        "tts_ms": 0.0,
+        "total_ms": 662.2
+      },
+      "error": "Translation failed: Sarvam translation failed (non-retryable): Sarvam API returned HTTP 402: {\"error\":{\"message\":\"No credits available.\",\"code\":\"insufficient_quota_error\",\"request_id\":\"20261207_026fd99c-f977-4544-bd55-75cf77231261\"}}"
+    },
+    {
+      "request_id": "804c7a12b62e4184a6a3b662327df970",
+      "timestamp": 1796661357.371,
+      "direction": "hi_to_en",
+      "source_lang": "hi",
+      "target_lang": "en",
+      "success": false,
+      "detected_emotion": "happy",
+      "tts_engine": "sarvam",
+      "latencies": {
+        "asr_ms": 345.6,
+        "ser_ms": 281.2,
+        "nmt_ms": 78.8,
+        "tts_ms": 0.0,
+        "total_ms": 738.6
+      },
+      "error": "Translation failed: Sarvam translation failed (non-retryable): Sarvam API returned HTTP 402: {\"error\":{\"message\":\"No credits available.\",\"code\":\"insufficient_quota_error\",\"request_id\":\"20261207_875009db-7510-493a-b4db-0a9de1f39d55\"}}"
+    },
+    {
+      "request_id": "1bffc074d4174326ba65319b2536f4db",
+      "timestamp": 1796661358.238,
+      "direction": "hi_to_en",
+      "source_lang": "hi",
+      "target_lang": "en",
+      "success": false,
+      "detected_emotion": "surprise",
+      "tts_engine": "sarvam",
+      "latencies": {
+        "asr_ms": 476.5,
+        "ser_ms": 273.6,
+        "nmt_ms": 64.9,
+        "tts_ms": 0.0,
+        "total_ms": 837.0
+      },
+      "error": "Translation failed: Sarvam translation failed (non-retryable): Sarvam API returned HTTP 402: {\"error\":{\"message\":\"No credits available.\",\"code\":\"insufficient_quota_error\",\"request_id\":\"20261207_9d68b041-5903-4862-b40a-d79772557961\"}}"
+    },
+    {
+      "request_id": "11b81667b9264295b6d4226b89c4fe1d",
+      "timestamp": 1796661359.018,
+      "direction": "hi_to_en",
+      "source_lang": "hi",
+      "target_lang": "en",
+      "success": false,
+      "detected_emotion": "angry",
+      "tts_engine": "sarvam",
+      "latencies": {
+        "asr_ms": 370.6,
+        "ser_ms": 283.7,
+        "nmt_ms": 81.5,
+        "tts_ms": 0.0,
+        "total_ms": 754.9
+      },
+      "error": "Translation failed: Sarvam translation failed (non-retryable): Sarvam API returned HTTP 402: {\"error\":{\"message\":\"No credits available.\",\"code\":\"insufficient_quota_error\",\"request_id\":\"20261207_a9f0832f-629f-4443-be68-3d86c51e7d87\"}}"
+    },
+    {
+      "request_id": "d87460390e634e87b913435fa115c14d",
+      "timestamp": 1796661360.646,
+      "direction": "hi_to_en",
+      "source_lang": "hi",
+      "target_lang": "en",
+      "success": false,
+      "detected_emotion": "angry",
+      "tts_engine": "sarvam",
+      "latencies": {
+        "asr_ms": 256.9,
+        "ser_ms": 272.3,
+        "nmt_ms": 1069.2,
+        "tts_ms": 0.0,
+        "total_ms": 1603.7
+      },
+      "error": "Translation failed: Sarvam translation failed (non-retryable): Sarvam API returned HTTP 402: {\"error\":{\"message\":\"No credits available.\",\"code\":\"insufficient_quota_error\",\"request_id\":\"20261207_dfb45faf-7f55-4ea6-b9c2-2c6b06b71010\"}}"
+    },
+    {
+      "request_id": "4146df618ad1465b86f96094bbe4f9a0",
+      "timestamp": 1796661372.327,
+      "direction": "hi_to_en",
+      "source_lang": "hi",
+      "target_lang": "en",
+      "success": false,
+      "detected_emotion": "angry",
+      "tts_engine": "sarvam",
+      "latencies": {
+        "asr_ms": 646.2,
+        "ser_ms": 286.8,
+        "nmt_ms": 100.6,
+        "tts_ms": 0.0,
+        "total_ms": 1114.6
+      },
+      "error": "Translation failed: Sarvam translation failed (non-retryable): Sarvam API returned HTTP 402: {\"error\":{\"message\":\"No credits available.\",\"code\":\"insufficient_quota_error\",\"request_id\":\"20261207_2ba27484-f003-473c-b775-15cb9eda508d\"}}"
+    },
+    {
+      "request_id": "dcc71cf4b41c490ea0115494358e807b",
+      "timestamp": 1796661873.33,
+      "direction": "hi_to_en",
+      "source_lang": "hi",
+      "target_lang": "en",
+      "success": false,
+      "detected_emotion": "neutral",
+      "tts_engine": "sarvam",
+      "latencies": {
+        "asr_ms": 438.7,
+        "ser_ms": 553.2,
+        "nmt_ms": 793.2,
+        "tts_ms": 0.0,
+        "total_ms": 1857.0
+      },
+      "error": "Translation failed: Authentication failed (HTTP 403). Verify SARVAM_API_KEY. Details: {\"error\":{\"message\":\"Invalid or missing authentication credentials\",\"code\":\"invalid_api_key_error\",\"request_id\":\"20261207_7a80fb2b-9910-4beb-9386-fde7c690324c\"}}"
+    },
+    {
+      "request_id": "7a804cb025d4471dad494465b212a663",
+      "timestamp": 1796661874.103,
+      "direction": "hi_to_en",
+      "source_lang": "hi",
+      "target_lang": "en",
+      "success": false,
+      "detected_emotion": "disgust",
+      "tts_engine": "sarvam",
+      "latencies": {
+        "asr_ms": 367.8,
+        "ser_ms": 287.2,
+        "nmt_ms": 43.1,
+        "tts_ms": 0.0,
+        "total_ms": 735.7
+      },
+      "error": "Translation failed: Authentication failed (HTTP 403). Verify SARVAM_API_KEY. Details: {\"error\":{\"message\":\"Invalid or missing authentication credentials\",\"code\":\"invalid_api_key_error\",\"request_id\":\"20261207_45a5854e-d03f-4fcf-a9a9-0fb27413e4f2\"}}"
+    },
+    {
+      "request_id": "72540ab886bc4b3894b858e2420cc346",
+      "timestamp": 1796661877.388,
+      "direction": "hi_to_en",
+      "source_lang": "hi",
+      "target_lang": "en",
+      "success": false,
+      "detected_emotion": "angry",
+      "tts_engine": "sarvam",
+      "latencies": {
+        "asr_ms": 486.8,
+        "ser_ms": 271.0,
+        "nmt_ms": 42.5,
+        "tts_ms": 0.0,
+        "total_ms": 843.0
+      },
+      "error": "Translation failed: Authentication failed (HTTP 403). Verify SARVAM_API_KEY. Details: {\"error\":{\"message\":\"Invalid or missing authentication credentials\",\"code\":\"invalid_api_key_error\",\"request_id\":\"20261207_d931942f-a7ef-4be3-9aec-2bcfd856581a\"}}"
+    },
+    {
+      "request_id": "9b7de4b5c3b34087944b0036cd6e09ec",
+      "timestamp": 1796661881.437,
+      "direction": "hi_to_en",
+      "source_lang": "hi",
+      "target_lang": "en",
+      "success": false,
+      "detected_emotion": "fear",
+      "tts_engine": "sarvam",
+      "latencies": {
+        "asr_ms": 491.5,
+        "ser_ms": 271.1,
+        "nmt_ms": 42.0,
+        "tts_ms": 0.0,
+        "total_ms": 840.2
+      },
+      "error": "Translation failed: Authentication failed (HTTP 403). Verify SARVAM_API_KEY. Details: {\"error\":{\"message\":\"Invalid or missing authentication credentials\",\"code\":\"invalid_api_key_error\",\"request_id\":\"20261207_75aa8510-b10d-42b9-ade9-550b6669874f\"}}"
+    },
+    {
+      "request_id": "386f34344f2a48fe906144a95abae16d",
+      "timestamp": 1796661887.68,
+      "direction": "hi_to_en",
+      "source_lang": "hi",
+      "target_lang": "en",
+      "success": false,
+      "detected_emotion": "fear",
+      "tts_engine": "sarvam",
+      "latencies": {
+        "asr_ms": 428.0,
+        "ser_ms": 276.4,
+        "nmt_ms": 46.8,
+        "tts_ms": 0.0,
+        "total_ms": 806.8
+      },
+      "error": "Translation failed: Authentication failed (HTTP 403). Verify SARVAM_API_KEY. Details: {\"error\":{\"message\":\"Invalid or missing authentication credentials\",\"code\":\"invalid_api_key_error\",\"request_id\":\"20261207_c55cd213-2810-4959-af79-c46405adf4a9\"}}"
+    },
+    {
+      "request_id": "3b0f33f26e894673b94b1747b23739c1",
+      "timestamp": 1796661899.803,
+      "direction": "hi_to_en",
+      "source_lang": "hi",
+      "target_lang": "en",
+      "success": false,
+      "detected_emotion": "angry",
+      "tts_engine": "sarvam",
+      "latencies": {
+        "asr_ms": 305.7,
+        "ser_ms": 373.5,
+        "nmt_ms": 46.3,
+        "tts_ms": 0.0,
+        "total_ms": 737.9
+      },
+      "error": "Translation failed: Authentication failed (HTTP 403). Verify SARVAM_API_KEY. Details: {\"error\":{\"message\":\"Invalid or missing authentication credentials\",\"code\":\"invalid_api_key_error\",\"request_id\":\"20261207_77d38547-a9e8-46d7-9d7f-46fa92f7b7d1\"}}"
+    },
+    {
+      "request_id": "bc770b76945045cfb1fbf65a9f581903",
+      "timestamp": 1796661920.455,
+      "direction": "hi_to_en",
+      "source_lang": "hi",
+      "target_lang": "en",
+      "success": false,
+      "detected_emotion": "angry",
+      "tts_engine": "sarvam",
+      "latencies": {
+        "asr_ms": 274.2,
+        "ser_ms": 282.8,
+        "nmt_ms": 46.0,
+        "tts_ms": 0.0,
+        "total_ms": 629.1
+      },
+      "error": "Translation failed: Authentication failed (HTTP 403). Verify SARVAM_API_KEY. Details: {\"error\":{\"message\":\"Invalid or missing authentication credentials\",\"code\":\"invalid_api_key_error\",\"request_id\":\"20261207_f7574f01-1526-468b-97b1-a0e61fa3f02a\"}}"
+    },
+    {
+      "request_id": "9ee4d326a4464252b9e402573f2ccad7",
+      "timestamp": 1796661921.151,
+      "direction": "hi_to_en",
+      "source_lang": "hi",
+      "target_lang": "en",
+      "success": false,
+      "detected_emotion": "angry",
+      "tts_engine": "sarvam",
+      "latencies": {
+        "asr_ms": 312.8,
+        "ser_ms": 274.5,
+        "nmt_ms": 46.0,
+        "tts_ms": 0.0,
+        "total_ms": 664.4
+      },
+      "error": "Translation failed: Authentication failed (HTTP 403). Verify SARVAM_API_KEY. Details: {\"error\":{\"message\":\"Invalid or missing authentication credentials\",\"code\":\"invalid_api_key_error\",\"request_id\":\"20261207_51dcb89d-4e9b-4297-a1d9-49531dcc8bec\"}}"
+    },
+    {
+      "request_id": "8b8802bee2914dd7b1d18fcb5bee9c98",
+      "timestamp": 1796663448.637,
+      "direction": "hi_to_en",
+      "source_lang": "hi",
+      "target_lang": "en",
+      "success": false,
+      "detected_emotion": "sarcastic",
+      "tts_engine": "sarvam",
+      "latencies": {
+        "asr_ms": 230.8,
+        "ser_ms": 225.8,
+        "nmt_ms": 484.3,
+        "tts_ms": 0.0,
+        "total_ms": 5718.9
+      },
+      "error": "Translation failed: Sarvam translation failed (non-retryable): Sarvam API returned HTTP 402: {\"error\":{\"message\":\"No credits available.\",\"code\":\"insufficient_quota_error\",\"request_id\":\"20261207_7ef378a5-fdc4-4ad4-a2dd-5a3f5557f799\"}}"
+    },
+    {
+      "request_id": "16b2c655050c4616889de36b7e4e92e2",
+      "timestamp": 1796663526.758,
+      "direction": "hi_to_en",
+      "source_lang": "hi",
+      "target_lang": "en",
+      "success": false,
+      "detected_emotion": "neutral",
+      "tts_engine": "sarvam",
+      "latencies": {
+        "asr_ms": 7761.3,
+        "ser_ms": 339.9,
+        "nmt_ms": 454.6,
+        "tts_ms": 0.0,
+        "total_ms": 8583.8
+      },
+      "error": "Translation failed: Sarvam translation failed (non-retryable): Sarvam API returned HTTP 402: {\"error\":{\"message\":\"No credits available.\",\"code\":\"insufficient_quota_error\",\"request_id\":\"20261207_99fcf9b6-d2a3-4804-bb05-6ac0beb66804\"}}"
+    },
+    {
+      "request_id": "4c0a7108ca354b208a4b4caef0338c26",
+      "timestamp": 1796663527.377,
+      "direction": "hi_to_en",
+      "source_lang": "hi",
+      "target_lang": "en",
+      "success": false,
+      "detected_emotion": "surprise",
+      "tts_engine": "sarvam",
+      "latencies": {
+        "asr_ms": 262.6,
+        "ser_ms": 219.2,
+        "nmt_ms": 77.1,
+        "tts_ms": 0.0,
+        "total_ms": 573.2
+      },
+      "error": "Translation failed: Sarvam translation failed (non-retryable): Sarvam API returned HTTP 402: {\"error\":{\"message\":\"No credits available.\",\"code\":\"insufficient_quota_error\",\"request_id\":\"20261207_5483e9d1-7107-456f-8bff-f2c1abda7ea8\"}}"
+    },
+    {
+      "request_id": "2ef839f4a6584ffa8f196b8f493b416b",
+      "timestamp": 1796663535.983,
+      "direction": "hi_to_en",
+      "source_lang": "hi",
+      "target_lang": "en",
+      "success": false,
+      "detected_emotion": "fear",
+      "tts_engine": "sarvam",
+      "latencies": {
+        "asr_ms": 410.9,
+        "ser_ms": 238.5,
+        "nmt_ms": 68.9,
+        "tts_ms": 0.0,
+        "total_ms": 743.3
+      },
+      "error": "Translation failed: Sarvam translation failed (non-retryable): Sarvam API returned HTTP 402: {\"error\":{\"message\":\"No credits available.\",\"code\":\"insufficient_quota_error\",\"request_id\":\"20261207_24c54ac7-7670-4ca1-a3c1-32ae42ceae7b\"}}"
+    },
+    {
+      "request_id": "2457220f04d948ec85cd7dbe3da4b827",
+      "timestamp": 1796663559.72,
+      "direction": "hi_to_en",
+      "source_lang": "hi",
+      "target_lang": "en",
+      "success": false,
+      "detected_emotion": "neutral",
+      "tts_engine": "sarvam",
+      "latencies": {
+        "asr_ms": 283.7,
+        "ser_ms": 232.1,
+        "nmt_ms": 76.9,
+        "tts_ms": 0.0,
+        "total_ms": 602.1
+      },
+      "error": "Translation failed: Sarvam translation failed (non-retryable): Sarvam API returned HTTP 402: {\"error\":{\"message\":\"No credits available.\",\"code\":\"insufficient_quota_error\",\"request_id\":\"20261207_35b87039-36be-439b-a622-3374ed7babd1\"}}"
+    },
+    {
+      "request_id": "af5b0a39a4154391be9680ebba6a491b",
+      "timestamp": 1796663586.954,
+      "direction": "hi_to_en",
+      "source_lang": "hi",
+      "target_lang": "en",
+      "success": false,
+      "detected_emotion": "sarcastic",
+      "tts_engine": "sarvam",
+      "latencies": {
+        "asr_ms": 200.6,
+        "ser_ms": 293.8,
+        "nmt_ms": 74.7,
+        "tts_ms": 0.0,
+        "total_ms": 583.2
+      },
+      "error": "Translation failed: Sarvam translation failed (non-retryable): Sarvam API returned HTTP 402: {\"error\":{\"message\":\"No credits available.\",\"code\":\"insufficient_quota_error\",\"request_id\":\"20261207_e9fc23b2-3476-4f3c-8718-3a5676b147fe\"}}"
+    },
+    {
+      "request_id": "f5977a4d4283464086b9cf7992667c5e",
+      "timestamp": 1796663612.084,
+      "direction": "hi_to_en",
+      "source_lang": "hi",
+      "target_lang": "en",
+      "success": false,
+      "detected_emotion": "angry",
+      "tts_engine": "sarvam",
+      "latencies": {
+        "asr_ms": 8048.6,
+        "ser_ms": 242.1,
+        "nmt_ms": 84.5,
+        "tts_ms": 0.0,
+        "total_ms": 8384.5
+      },
+      "error": "Translation failed: Sarvam translation failed (non-retryable): Sarvam API returned HTTP 402: {\"error\":{\"message\":\"No credits available.\",\"code\":\"insufficient_quota_error\",\"request_id\":\"20261207_ca668f17-3419-4ed6-b65c-1c9fe70974d0\"}}"
+    },
+    {
+      "request_id": "96824cad831840799f047e2d901c0d66",
+      "timestamp": 1796663628.808,
+      "direction": "hi_to_en",
+      "source_lang": "hi",
+      "target_lang": "en",
+      "success": false,
+      "detected_emotion": "disgust",
+      "tts_engine": "sarvam",
+      "latencies": {
+        "asr_ms": 8089.5,
+        "ser_ms": 245.6,
+        "nmt_ms": 74.6,
+        "tts_ms": 0.0,
+        "total_ms": 8417.3
+      },
+      "error": "Translation failed: Sarvam translation failed (non-retryable): Sarvam API returned HTTP 402: {\"error\":{\"message\":\"No credits available.\",\"code\":\"insufficient_quota_error\",\"request_id\":\"20261207_97592dc0-c538-4360-bb43-a11f79903933\"}}"
+    },
+    {
+      "request_id": "9b13d5012be649248ef1d93c927cc64c",
+      "timestamp": 1796663768.466,
+      "direction": "hi_to_en",
+      "source_lang": "hi",
+      "target_lang": "en",
+      "success": false,
+      "detected_emotion": "angry",
+      "tts_engine": "sarvam",
+      "latencies": {
+        "asr_ms": 8602.1,
+        "ser_ms": 266.9,
+        "nmt_ms": 528.9,
+        "tts_ms": 0.0,
+        "total_ms": 9409.0
+      },
+      "error": "Translation failed: Sarvam translation failed (non-retryable): Sarvam API returned HTTP 402: {\"error\":{\"message\":\"No credits available.\",\"code\":\"insufficient_quota_error\",\"request_id\":\"20261207_fc75f934-3301-491a-b142-64750d0e4e1f\"}}"
+    },
+    {
+      "request_id": "448b34c0ea5444df88bcbcf65c1aabe5",
+      "timestamp": 1796663820.937,
+      "direction": "hi_to_en",
+      "source_lang": "hi",
+      "target_lang": "en",
+      "success": false,
+      "detected_emotion": "neutral",
+      "tts_engine": "sarvam",
+      "latencies": {
+        "asr_ms": 7613.8,
+        "ser_ms": 419.9,
+        "nmt_ms": 81.0,
+        "tts_ms": 0.0,
+        "total_ms": 8120.3
+      },
+      "error": "Translation failed: Sarvam translation failed (non-retryable): Sarvam API returned HTTP 402: {\"error\":{\"message\":\"No credits available.\",\"code\":\"insufficient_quota_error\",\"request_id\":\"20261207_e743db38-9e2e-4867-8a28-1605ca749e07\"}}"
+    },
+    {
+      "request_id": "b72376228d9743918f1eeac05c215be4",
+      "timestamp": 1796663836.984,
+      "direction": "hi_to_en",
+      "source_lang": "hi",
+      "target_lang": "en",
+      "success": false,
+      "detected_emotion": "sad",
+      "tts_engine": "sarvam",
+      "latencies": {
+        "asr_ms": 7762.8,
+        "ser_ms": 232.6,
+        "nmt_ms": 101.6,
+        "tts_ms": 0.0,
+        "total_ms": 8105.7
+      },
+      "error": "Translation failed: Sarvam translation failed (non-retryable): Sarvam API returned HTTP 402: {\"error\":{\"message\":\"No credits available.\",\"code\":\"insufficient_quota_error\",\"request_id\":\"20261207_68d61796-6cb1-42f9-a4eb-e3b3783faf1d\"}}"
+    },
+    {
+      "request_id": "f72b91f553024e008af5c3ca8f2d9de9",
+      "timestamp": 1796665216.56,
+      "direction": "hi_to_en",
+      "source_lang": "hi",
+      "target_lang": "en",
+      "success": true,
+      "detected_emotion": "neutral",
+      "tts_engine": "sarvam",
+      "latencies": {
+        "asr_ms": 10.0,
+        "ser_ms": 5.0,
+        "nmt_ms": 15.0,
+        "tts_ms": 10.0,
+        "total_ms": 20.3
+      },
+      "error": null
+    },
+    {
+      "request_id": "7fc2c4eb48dd4ebf93c0e94ba051b430",
+      "timestamp": 1796665216.581,
+      "direction": "hi_to_en",
+      "source_lang": "hi",
+      "target_lang": "en",
+      "success": true,
+      "detected_emotion": "neutral",
+      "tts_engine": "sarvam",
+      "latencies": {
+        "asr_ms": 10.0,
+        "ser_ms": 5.0,
+        "nmt_ms": 15.0,
+        "tts_ms": 10.0,
+        "total_ms": 11.1
+      },
+      "error": null
+    },
+    {
+      "request_id": "7df10ffa20e74bb4b003479682d44d1a",
+      "timestamp": 1796665835.487,
+      "direction": "hi_to_en",
+      "source_lang": "hi",
+      "target_lang": "en",
+      "success": false,
+      "detected_emotion": "angry",
+      "tts_engine": "sarvam",
+      "latencies": {
+        "asr_ms": 1235.9,
+        "ser_ms": 198.7,
+        "nmt_ms": 353.6,
+        "tts_ms": 0.0,
+        "total_ms": 6653.6
+      },
+      "error": "Translation failed: Sarvam billing/subscription required (HTTP 402). API key was accepted, but account credits or subscription are insufficient. Details: {\"error\":{\"message\":\"No credits available.\",\"code\":\"insufficient_quota_error\",\"request_id\":\"20261207_c4036ec7-0830-4bcd-9429-45fc2bfcb3e4\"}}"
+    },
+    {
+      "request_id": "a036751c7f844fd8bcb68d9adadae87b",
+      "timestamp": 1796665836.611,
+      "direction": "hi_to_en",
+      "source_lang": "hi",
+      "target_lang": "en",
+      "success": false,
+      "detected_emotion": "angry",
+      "tts_engine": "sarvam",
+      "latencies": {
+        "asr_ms": 275.3,
+        "ser_ms": 237.3,
+        "nmt_ms": 62.7,
+        "tts_ms": 0.0,
+        "total_ms": 610.2
+      },
+      "error": "Translation failed: Sarvam billing/subscription required (HTTP 402). API key was accepted, but account credits or subscription are insufficient. Details: {\"error\":{\"message\":\"No credits available.\",\"code\":\"insufficient_quota_error\",\"request_id\":\"20261207_b40d6b88-0d0b-4189-b57e-2f043dabf172\"}}"
+    },
+    {
+      "request_id": "ca3da1c7cf8f47d782c9f4db633e8eb2",
+      "timestamp": 1796665843.154,
+      "direction": "hi_to_en",
+      "source_lang": "hi",
+      "target_lang": "en",
+      "success": false,
+      "detected_emotion": "angry",
+      "tts_engine": "sarvam",
+      "latencies": {
+        "asr_ms": 366.5,
+        "ser_ms": 236.9,
+        "nmt_ms": 81.6,
+        "tts_ms": 0.0,
+        "total_ms": 738.7
+      },
+      "error": "Translation failed: Sarvam billing/subscription required (HTTP 402). API key was accepted, but account credits or subscription are insufficient. Details: {\"error\":{\"message\":\"No credits available.\",\"code\":\"insufficient_quota_error\",\"request_id\":\"20261207_8de22f10-ad83-4dde-8fd7-ca1700da79dc\"}}"
+    },
+    {
+      "request_id": "69f52a9c3cdc48e49bc129f91f0401f9",
+      "timestamp": 1796665880.323,
+      "direction": "hi_to_en",
+      "source_lang": "hi",
+      "target_lang": "en",
+      "success": true,
+      "detected_emotion": "neutral",
+      "tts_engine": "sarvam",
+      "latencies": {
+        "asr_ms": 10.0,
+        "ser_ms": 5.0,
+        "nmt_ms": 15.0,
+        "tts_ms": 10.0,
+        "total_ms": 12.4
+      },
+      "error": null
+    },
+    {
+      "request_id": "a05bb7764c2c435ea51d48a0a85ecc6e",
+      "timestamp": 1796665880.35,
+      "direction": "hi_to_en",
+      "source_lang": "hi",
+      "target_lang": "en",
+      "success": true,
+      "detected_emotion": "neutral",
+      "tts_engine": "sarvam",
+      "latencies": {
+        "asr_ms": 10.0,
+        "ser_ms": 5.0,
+        "nmt_ms": 15.0,
+        "tts_ms": 10.0,
+        "total_ms": 14.0
+      },
+      "error": null
+    },
+    {
+      "request_id": "4af67084f81a445fb7d2e965b2b3d113",
+      "timestamp": 1796666523.372,
+      "direction": "hi_to_en",
+      "source_lang": "hi",
+      "target_lang": "en",
+      "success": false,
+      "detected_emotion": "fear",
+      "tts_engine": "sarvam",
+      "latencies": {
+        "asr_ms": 310.3,
+        "ser_ms": 228.4,
+        "nmt_ms": 91618.0,
+        "tts_ms": 0.0,
+        "total_ms": 97370.8
       },
       "error": "Translation failed: Sarvam API connection or timeout error (ConnectError): [Errno 8] nodename nor servname provided, or not known"
     },
     {
-      "request_id": "e2b34a91f9434196ae1a8c90e137c439",
-      "timestamp": 1794990056.826,
-      "direction": "en_to_hi",
-      "source_lang": "en",
-      "target_lang": "hi",
-      "success": true,
-      "detected_emotion": "happy",
-      "tts_engine": "sarvam",
-      "latencies": {
-        "asr_ms": 461.6,
-        "ser_ms": 208.6,
-        "nmt_ms": 1830.7,
-        "tts_ms": 642.5,
-        "total_ms": 9531.8
-      },
-      "error": null
-    },
-    {
-      "request_id": "592346cc3d1d41beb6a5dd400610fe20",
-      "timestamp": 1794990102.086,
-      "direction": "en_to_hi",
-      "source_lang": "en",
-      "target_lang": "hi",
-      "success": true,
-      "detected_emotion": "happy",
-      "tts_engine": "sarvam",
-      "latencies": {
-        "asr_ms": 251.3,
-        "ser_ms": 198.2,
-        "nmt_ms": 2057.2,
-        "tts_ms": 770.0,
-        "total_ms": 9174.1
-      },
-      "error": null
-    },
-    {
-      "request_id": "7d5e9e1803de4b07bddcf42ff0e13588",
-      "timestamp": 1794990140.468,
+      "request_id": "6d952063dc184ddab67b17baddb2444b",
+      "timestamp": 1796666615.582,
       "direction": "hi_to_en",
       "source_lang": "hi",
       "target_lang": "en",
-      "success": true,
-      "detected_emotion": "sad",
-      "tts_engine": "sarvam",
-      "latencies": {
-        "asr_ms": 45.0,
-        "ser_ms": 182.0,
-        "nmt_ms": 60.0,
-        "tts_ms": 0.0,
-        "total_ms": 6098.8
-      },
-      "error": null
-    },
-    {
-      "request_id": "8550b48240854f3f8728c63368f618d1",
-      "timestamp": 1794990140.702,
-      "direction": "en_to_hi",
-      "source_lang": "en",
-      "target_lang": "hi",
-      "success": true,
-      "detected_emotion": "sad",
-      "tts_engine": "sarvam",
-      "latencies": {
-        "asr_ms": 45.0,
-        "ser_ms": 210.3,
-        "nmt_ms": 60.0,
-        "tts_ms": 0.0,
-        "total_ms": 232.8
-      },
-      "error": null
-    },
-    {
-      "request_id": "d1120b50d03e42eba6c283a7a749d87a",
-      "timestamp": 1794990174.906,
-      "direction": "en_to_hi",
-      "source_lang": "en",
-      "target_lang": "hi",
-      "success": true,
-      "detected_emotion": "unavailable",
-      "tts_engine": "sarvam",
-      "latencies": {
-        "asr_ms": 120.0,
-        "ser_ms": 0.0,
-        "nmt_ms": 250.0,
-        "tts_ms": 0.0,
-        "total_ms": 117.2
-      },
-      "error": null
-    },
-    {
-      "request_id": "9ee6f64eecac44049ef6fb5a3383c47b",
-      "timestamp": 1794990437.106,
-      "direction": "hi_to_en",
-      "source_lang": "hi",
-      "target_lang": "en",
-      "success": true,
+      "success": false,
       "detected_emotion": "surprise",
       "tts_engine": "sarvam",
       "latencies": {
-        "asr_ms": 2745.7,
-        "ser_ms": 197.7,
-        "nmt_ms": 1928.5,
-        "tts_ms": 3674.7,
-        "total_ms": 13924.8
+        "asr_ms": 387.8,
+        "ser_ms": 237.0,
+        "nmt_ms": 91522.0,
+        "tts_ms": 0.0,
+        "total_ms": 92170.2
       },
-      "error": null
+      "error": "Translation failed: Sarvam API connection or timeout error (ConnectError): [Errno 8] nodename nor servname provided, or not known"
     },
     {
-      "request_id": "6ef1a5f36cb246048fc5bfd0b13fa9c9",
-      "timestamp": 1794991014.763,
+      "request_id": "515791797db84bdb9016e89ab04a3b1d",
+      "timestamp": 1796666708.498,
       "direction": "en_to_hi",
       "source_lang": "en",
       "target_lang": "hi",
-      "success": true,
-      "detected_emotion": "happy",
-      "tts_engine": "sarvam",
-      "latencies": {
-        "asr_ms": 282.1,
-        "ser_ms": 369.7,
-        "nmt_ms": 1785.5,
-        "tts_ms": 1112.7,
-        "total_ms": 11757.7
-      },
-      "error": null
-    },
-    {
-      "request_id": "08d6db6ed52f4aa7952678f5747be604",
-      "timestamp": 1794991050.065,
-      "direction": "hi_to_en",
-      "source_lang": "hi",
-      "target_lang": "en",
-      "success": true,
+      "success": false,
       "detected_emotion": "sad",
       "tts_engine": "sarvam",
       "latencies": {
-        "asr_ms": 45.0,
-        "ser_ms": 217.2,
-        "nmt_ms": 60.0,
+        "asr_ms": 811.1,
+        "ser_ms": 507.4,
+        "nmt_ms": 91520.1,
         "tts_ms": 0.0,
-        "total_ms": 6824.0
+        "total_ms": 92868.6
       },
-      "error": null
-    },
-    {
-      "request_id": "2d8f60cbe6a9457aa421ce10cba9ffe9",
-      "timestamp": 1794991050.395,
-      "direction": "en_to_hi",
-      "source_lang": "en",
-      "target_lang": "hi",
-      "success": true,
-      "detected_emotion": "sad",
-      "tts_engine": "sarvam",
-      "latencies": {
-        "asr_ms": 45.0,
-        "ser_ms": 295.9,
-        "nmt_ms": 60.0,
-        "tts_ms": 0.0,
-        "total_ms": 322.6
-      },
-      "error": null
-    },
-    {
-      "request_id": "5413fb3ac77148378492e32acdab236c",
-      "timestamp": 1794991080.732,
-      "direction": "en_to_hi",
-      "source_lang": "en",
-      "target_lang": "hi",
-      "success": true,
-      "detected_emotion": "unavailable",
-      "tts_engine": "sarvam",
-      "latencies": {
-        "asr_ms": 120.0,
-        "ser_ms": 0.0,
-        "nmt_ms": 250.0,
-        "tts_ms": 0.0,
-        "total_ms": 71.9
-      },
-      "error": null
-    },
-    {
-      "request_id": "3d5ac57a46b44df0b34c8c7c1bd2bdb3",
-      "timestamp": 1794991212.747,
-      "direction": "hi_to_en",
-      "source_lang": "hi",
-      "target_lang": "en",
-      "success": true,
-      "detected_emotion": "neutral",
-      "tts_engine": "sarvam",
-      "latencies": {
-        "asr_ms": 970.9,
-        "ser_ms": 0.0,
-        "nmt_ms": 2081.2,
-        "tts_ms": 837.3,
-        "total_ms": 3939.0
-      },
-      "error": null
-    },
-    {
-      "request_id": "13755435c232425a9de01613d834ddec",
-      "timestamp": 1794991218.443,
-      "direction": "en_to_hi",
-      "source_lang": "en",
-      "target_lang": "hi",
-      "success": true,
-      "detected_emotion": "neutral",
-      "tts_engine": "sarvam",
-      "latencies": {
-        "asr_ms": 365.4,
-        "ser_ms": 0.0,
-        "nmt_ms": 629.3,
-        "tts_ms": 679.4,
-        "total_ms": 1691.9
-      },
-      "error": null
-    },
-    {
-      "request_id": "b1ad1a7db84e4d43b4bb45a0f1a3f669",
-      "timestamp": 1794991220.989,
-      "direction": "hi_to_en",
-      "source_lang": "hi",
-      "target_lang": "en",
-      "success": true,
-      "detected_emotion": "happy",
-      "tts_engine": "sarvam",
-      "latencies": {
-        "asr_ms": 466.9,
-        "ser_ms": 291.4,
-        "nmt_ms": 689.6,
-        "tts_ms": 1009.4,
-        "total_ms": 2514.2
-      },
-      "error": null
-    },
-    {
-      "request_id": "70fab30b20414aacb4c1413123356eb1",
-      "timestamp": 1794991223.032,
-      "direction": "en_to_hi",
-      "source_lang": "en",
-      "target_lang": "hi",
-      "success": true,
-      "detected_emotion": "happy",
-      "tts_engine": "sarvam",
-      "latencies": {
-        "asr_ms": 410.4,
-        "ser_ms": 273.7,
-        "nmt_ms": 640.5,
-        "tts_ms": 667.2,
-        "total_ms": 2012.2
-      },
-      "error": null
-    },
-    {
-      "request_id": "53b165d556f742c9b6e34114b62c32bb",
-      "timestamp": 1794991225.432,
-      "direction": "hi_to_en",
-      "source_lang": "hi",
-      "target_lang": "en",
-      "success": true,
-      "detected_emotion": "happy",
-      "tts_engine": "sarvam",
-      "latencies": {
-        "asr_ms": 426.7,
-        "ser_ms": 257.7,
-        "nmt_ms": 720.1,
-        "tts_ms": 901.5,
-        "total_ms": 2366.0
-      },
-      "error": null
-    },
-    {
-      "request_id": "52bd12732c3f477a9f36298bf8d71665",
-      "timestamp": 1794991228.107,
-      "direction": "hi_to_en",
-      "source_lang": "hi",
-      "target_lang": "en",
-      "success": true,
-      "detected_emotion": "angry",
-      "tts_engine": "sarvam",
-      "latencies": {
-        "asr_ms": 584.9,
-        "ser_ms": 271.7,
-        "nmt_ms": 673.1,
-        "tts_ms": 1031.7,
-        "total_ms": 2640.9
-      },
-      "error": null
-    },
-    {
-      "request_id": "5834cfa4967d458b9a8321fbae4fb912",
-      "timestamp": 1794991233.643,
-      "direction": "hi_to_en",
-      "source_lang": "hi",
-      "target_lang": "en",
-      "success": true,
-      "detected_emotion": "fear",
-      "tts_engine": "sarvam",
-      "latencies": {
-        "asr_ms": 462.5,
-        "ser_ms": 256.0,
-        "nmt_ms": 2465.9,
-        "tts_ms": 2001.0,
-        "total_ms": 5522.2
-      },
-      "error": null
-    },
-    {
-      "request_id": "3554bdffdf6f4b18ac03ff0299ab14fe",
-      "timestamp": 1794991235.764,
-      "direction": "en_to_hi",
-      "source_lang": "en",
-      "target_lang": "hi",
-      "success": true,
-      "detected_emotion": "happy",
-      "tts_engine": "sarvam",
-      "latencies": {
-        "asr_ms": 329.0,
-        "ser_ms": 267.9,
-        "nmt_ms": 632.8,
-        "tts_ms": 850.8,
-        "total_ms": 2098.6
-      },
-      "error": null
-    },
-    {
-      "request_id": "681880e8044e4988ac157ac3f5827ee9",
-      "timestamp": 1794991300.399,
-      "direction": "hi_to_en",
-      "source_lang": "hi",
-      "target_lang": "en",
-      "success": true,
-      "detected_emotion": "neutral",
-      "tts_engine": "sarvam",
-      "latencies": {
-        "asr_ms": 1061.8,
-        "ser_ms": 0.0,
-        "nmt_ms": 2017.4,
-        "tts_ms": 1127.1,
-        "total_ms": 4245.3
-      },
-      "error": null
-    },
-    {
-      "request_id": "487a38081b08497886092fd63eab6a27",
-      "timestamp": 1794991306.747,
-      "direction": "en_to_hi",
-      "source_lang": "en",
-      "target_lang": "hi",
-      "success": true,
-      "detected_emotion": "neutral",
-      "tts_engine": "sarvam",
-      "latencies": {
-        "asr_ms": 376.5,
-        "ser_ms": 0.0,
-        "nmt_ms": 715.5,
-        "tts_ms": 611.2,
-        "total_ms": 1720.9
-      },
-      "error": null
-    },
-    {
-      "request_id": "3ba81446732f40949d25f75fb5fcce5c",
-      "timestamp": 1794991309.336,
-      "direction": "hi_to_en",
-      "source_lang": "hi",
-      "target_lang": "en",
-      "success": true,
-      "detected_emotion": "happy",
-      "tts_engine": "sarvam",
-      "latencies": {
-        "asr_ms": 468.8,
-        "ser_ms": 256.0,
-        "nmt_ms": 729.3,
-        "tts_ms": 1056.8,
-        "total_ms": 2575.8
-      },
-      "error": null
-    },
-    {
-      "request_id": "bec267a11aac45f1a3f1817a7befce36",
-      "timestamp": 1794991311.297,
-      "direction": "en_to_hi",
-      "source_lang": "en",
-      "target_lang": "hi",
-      "success": true,
-      "detected_emotion": "happy",
-      "tts_engine": "sarvam",
-      "latencies": {
-        "asr_ms": 403.0,
-        "ser_ms": 268.5,
-        "nmt_ms": 644.9,
-        "tts_ms": 594.3,
-        "total_ms": 1928.2
-      },
-      "error": null
-    },
-    {
-      "request_id": "40f1259d476e42a999a8863357fc8950",
-      "timestamp": 1794991313.552,
-      "direction": "hi_to_en",
-      "source_lang": "hi",
-      "target_lang": "en",
-      "success": true,
-      "detected_emotion": "happy",
-      "tts_engine": "sarvam",
-      "latencies": {
-        "asr_ms": 391.5,
-        "ser_ms": 261.3,
-        "nmt_ms": 699.5,
-        "tts_ms": 807.1,
-        "total_ms": 2220.8
-      },
-      "error": null
-    },
-    {
-      "request_id": "03c0b7387244455c9df24673c683058c",
-      "timestamp": 1794991317.554,
-      "direction": "hi_to_en",
-      "source_lang": "hi",
-      "target_lang": "en",
-      "success": true,
-      "detected_emotion": "angry",
-      "tts_engine": "sarvam",
-      "latencies": {
-        "asr_ms": 632.5,
-        "ser_ms": 254.8,
-        "nmt_ms": 810.2,
-        "tts_ms": 2209.2,
-        "total_ms": 3980.8
-      },
-      "error": null
-    },
-    {
-      "request_id": "2ffe3bc52e8942ed9cb3fab488fe28a6",
-      "timestamp": 1794991331.967,
-      "direction": "hi_to_en",
-      "source_lang": "hi",
-      "target_lang": "en",
-      "success": true,
-      "detected_emotion": "fear",
-      "tts_engine": "sarvam",
-      "latencies": {
-        "asr_ms": 474.8,
-        "ser_ms": 265.8,
-        "nmt_ms": 2357.6,
-        "tts_ms": 11198.4,
-        "total_ms": 14394.0
-      },
-      "error": null
-    },
-    {
-      "request_id": "4d429282817b43759ed8aba20130b6db",
-      "timestamp": 1794991333.903,
-      "direction": "en_to_hi",
-      "source_lang": "en",
-      "target_lang": "hi",
-      "success": true,
-      "detected_emotion": "happy",
-      "tts_engine": "sarvam",
-      "latencies": {
-        "asr_ms": 333.4,
-        "ser_ms": 263.5,
-        "nmt_ms": 700.4,
-        "tts_ms": 595.7,
-        "total_ms": 1910.6
-      },
-      "error": null
-    },
-    {
-      "request_id": "9f6a8278f1304926addc138dbfe01a95",
-      "timestamp": 1794991413.797,
-      "direction": "en_to_hi",
-      "source_lang": "en",
-      "target_lang": "hi",
-      "success": true,
-      "detected_emotion": "happy",
-      "tts_engine": "sarvam",
-      "latencies": {
-        "asr_ms": 1030.7,
-        "ser_ms": 211.1,
-        "nmt_ms": 752.4,
-        "tts_ms": 672.8,
-        "total_ms": 6765.2
-      },
-      "error": null
-    },
-    {
-      "request_id": "9a0df24f79c0477b994b9c3868999b9c",
-      "timestamp": 1794991451.85,
-      "direction": "hi_to_en",
-      "source_lang": "hi",
-      "target_lang": "en",
-      "success": true,
-      "detected_emotion": "sarcastic",
-      "tts_engine": "sarvam",
-      "latencies": {
-        "asr_ms": 1086.9,
-        "ser_ms": 203.1,
-        "nmt_ms": 696.8,
-        "tts_ms": 1036.8,
-        "total_ms": 6791.9
-      },
-      "error": null
-    },
-    {
-      "request_id": "29170252f0dc414389e30e2ba94d40f9",
-      "timestamp": 1794991476.162,
-      "direction": "en_to_hi",
-      "source_lang": "en",
-      "target_lang": "hi",
-      "success": true,
-      "detected_emotion": "happy",
-      "tts_engine": "sarvam",
-      "latencies": {
-        "asr_ms": 895.2,
-        "ser_ms": 210.7,
-        "nmt_ms": 1675.5,
-        "tts_ms": 594.4,
-        "total_ms": 7270.0
-      },
-      "error": null
-    },
-    {
-      "request_id": "b54e8fa3d5b6491d98b64249d8f067e9",
-      "timestamp": 1794991478.419,
-      "direction": "en_to_hi",
-      "source_lang": "en",
-      "target_lang": "hi",
-      "success": true,
-      "detected_emotion": "happy",
-      "tts_engine": "sarvam",
-      "latencies": {
-        "asr_ms": 239.2,
-        "ser_ms": 253.4,
-        "nmt_ms": 696.5,
-        "tts_ms": 667.2,
-        "total_ms": 1889.3
-      },
-      "error": null
-    },
-    {
-      "request_id": "fddcf3e1f4464bf88f35aecf0ce503e7",
-      "timestamp": 1794991490.436,
-      "direction": "hi_to_en",
-      "source_lang": "hi",
-      "target_lang": "en",
-      "success": true,
-      "detected_emotion": "sad",
-      "tts_engine": "sarvam",
-      "latencies": {
-        "asr_ms": 45.0,
-        "ser_ms": 1030.9,
-        "nmt_ms": 60.0,
-        "tts_ms": 0.0,
-        "total_ms": 1071.7
-      },
-      "error": null
-    },
-    {
-      "request_id": "0f8568d90d2d49b1be4ed3bdfebd0baf",
-      "timestamp": 1794991490.789,
-      "direction": "en_to_hi",
-      "source_lang": "en",
-      "target_lang": "hi",
-      "success": true,
-      "detected_emotion": "sad",
-      "tts_engine": "sarvam",
-      "latencies": {
-        "asr_ms": 45.0,
-        "ser_ms": 299.6,
-        "nmt_ms": 60.0,
-        "tts_ms": 0.0,
-        "total_ms": 338.6
-      },
-      "error": null
-    },
-    {
-      "request_id": "f06d713f7dc3491da78b8096dee71e04",
-      "timestamp": 1794991512.091,
-      "direction": "en_to_hi",
-      "source_lang": "en",
-      "target_lang": "hi",
-      "success": true,
-      "detected_emotion": "unavailable",
-      "tts_engine": "sarvam",
-      "latencies": {
-        "asr_ms": 120.0,
-        "ser_ms": 0.0,
-        "nmt_ms": 250.0,
-        "tts_ms": 0.0,
-        "total_ms": 41.4
-      },
-      "error": null
+      "error": "Translation failed: Sarvam API connection or timeout error (ConnectError): [Errno 8] nodename nor servname provided, or not known"
     }
   ]
 }

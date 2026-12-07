@@ -80,6 +80,9 @@ class AudioTranslationResponse(BaseModel):
     errors: List[str] = Field(default_factory=list, description="Stage failure errors")
     diagnostics: Dict[str, Any] = Field(default_factory=dict, description="Active model identifiers and execution details")
 
+from backend.app.schemas.voice import VoiceConfig
+
+
 class TextTranslationRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=2000, description="Input text to translate")
     source_lang: str = Field("en", description="Source language code (en or hi)")
@@ -88,6 +91,7 @@ class TextTranslationRequest(BaseModel):
     speaker_gender: Optional[str] = Field(None, description="Desired speaker voice gender ('male' or 'female')")
     synthesize_speech: bool = Field(True, description="Whether to synthesize translated speech audio")
     user_consent_voice_cloning: bool = Field(False, description="Explicit user consent for voice conditioning")
+    voice_config: Optional[VoiceConfig] = Field(None, description="Optional adaptive voice & accent configuration")
 
 class TextTranslationResponse(BaseModel):
     success: bool = Field(True)

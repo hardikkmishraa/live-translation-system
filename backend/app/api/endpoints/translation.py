@@ -14,6 +14,7 @@ from backend.app.core.audio_processor import AudioProcessor
 from backend.app.services.pipeline import LiveTranslationPipeline
 from backend.app.models.base import SERResult
 from backend.app.utils.security import generate_safe_filename, validate_safe_path, safe_unlink
+from backend.app.schemas.voice import VoiceConfig
 from backend.app.schemas.translation import (
     AudioTranslationResponse,
     TextTranslationRequest,
@@ -35,7 +36,8 @@ async def upload_audio_recording(
     source_lang: Optional[str] = Form(None, description="Source language ('hi', 'en', or null for auto)"),
     target_lang: Optional[str] = Form(None, description="Target language ('hi' or 'en')"),
     synthesize_speech: bool = Form(True, description="Whether to synthesize translated speech audio"),
-    consent_voice_cloning: bool = Form(False, description="Explicit user consent for voice cloning (deactivated by default)")
+    consent_voice_cloning: bool = Form(False, description="Explicit user consent for voice cloning (deactivated by default)"),
+    voice_config_json: Optional[str] = Form(None, description="Optional JSON-encoded VoiceConfig for Default Mode tuning")
 ):
     """
     Validates uploaded media format and size, converts to 16kHz mono WAV via sandboxed FFmpeg,
@@ -123,6 +125,17 @@ async def upload_audio_recording(
                 detail=f"Corrupted or invalid audio content: {e}"
             )
 
+        # Parse optional VoiceConfig JSON safely
+        parsed_voice_config = None
+        if voice_config_json:
+            try:
+                parsed_voice_config = VoiceConfig.model_validate_json(voice_config_json)
+            except Exception as vc_err:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Invalid voice_config_json: {vc_err}"
+                )
+
         # Process through full pipeline with Phase 2 & Phase 5 models
         result = pipeline.process_audio(
             audio=audio_array,
@@ -132,7 +145,8 @@ async def upload_audio_recording(
             synthesize_speech=synthesize_speech,
             original_audio_filename=conv_path.name,
             user_consent_for_voice_cloning=consent_voice_cloning,
-            request_id=req_id
+            request_id=req_id,
+            voice_config=parsed_voice_config,
         )
 
         pres_plan_schema = None
@@ -258,7 +272,8 @@ async def translate_text_endpoint(req: TextTranslationRequest):
                 nmt_res.translated_text,
                 req.target_lang,
                 preservation_plan=pres_plan,
-                speaker_gender=req.speaker_gender
+                speaker_gender=req.speaker_gender,
+                voice_config=req.voice_config,
             )
             if tts_res.audio_bytes:
                 tts_status = "success"
@@ -343,5 +358,10 @@ async def stream_audio_file(filename: str):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Requested audio file not found or has expired."
+        )
+    if validated.stat().st_size <= 44:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Requested audio file is empty or corrupted."
         )
     return FileResponse(validated, media_type="audio/wav")
